@@ -63,7 +63,10 @@ declare module "@github/copilot-sdk/extension" {
   }
 
   export interface SessionRpc {
-    queue?: { pendingItems?: () => Promise<unknown> };
+    queue?: {
+      pendingItems?: () => Promise<unknown>;
+      sendNow?: (params: { id: string }) => Promise<{ steered: boolean }>;
+    };
     tools?: {
       execute?: (request: {
         name: string;
