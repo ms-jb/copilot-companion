@@ -9,11 +9,14 @@ import {
   validateRespondPayload,
   validateSendPayload,
   validateQueuePayload,
+  validateCommandPayload,
 } from "../../shared/contract.mts";
-import type { RespondResult } from "../../shared/contract.mts";
+import type { CommandResult, RespondResult } from "../../shared/contract.mts";
 import type { Bridge } from "../session/bridge.mts";
 import type { SendOutcome } from "../session/send-controller.mts";
 import { ControlError } from "../controls/rpc-adapter.mts";
+import { CommandError } from "../commands/service.mts";
+import type { MentionService } from "../commands/mentions.mts";
 import type { RespondOutcome } from "../prompts/rpc-adapter.mts";
 import type { Logger } from "../logging.mts";
 import type { OpenOutcome } from "../sessions/open.mts";
@@ -27,6 +30,7 @@ export function createPostRoutes(
   policy: RequestPolicy,
   log: Logger,
   openSession: (targetId: string) => Promise<OpenOutcome>,
+  mentions: MentionService,
 ) {
   const sendOutcomes = new Map<string, { outcome: SendOutcome | null }>();
   function rememberOutcome(requestId: string, record: { outcome: SendOutcome | null }): void {
@@ -154,6 +158,56 @@ export function createPostRoutes(
       return sendError(res, ERROR_CODES.queueFailed, "The queue didn't change. Try again.");
     sendJson(res, 200, { ok: true, status: "done" });
   }
+  async function handleCommands(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const payload = await policy.readPost(req, res, "error", validateCommandPayload);
+    if (!payload) return;
+    const { action } = payload;
+    const { commands } = bridge;
+    try {
+      let result: CommandResult;
+      switch (action.type) {
+        case "run":
+          result = await commands.run(action.name, action.input);
+          break;
+        case "approvals":
+          result = await commands.setApprovals(action.mode);
+          break;
+        case "agent":
+          result = await commands.setAgent(action.name);
+          break;
+        case "agents":
+          result = await commands.agents();
+          break;
+        case "rewind-points":
+          result = await commands.rewindPoints();
+          break;
+        case "rewind":
+          result = await commands.rewind(action.eventId, action.files);
+          break;
+        case "clear":
+          result = await commands.clear();
+          break;
+        case "mentions":
+          result = {
+            kind: "mentions",
+            items: await mentions.mentions(action.trigger, action.query),
+          };
+          break;
+      }
+      sendJson(res, 200, { ok: true, result });
+    } catch (error) {
+      if (error instanceof CommandError) {
+        sendError(
+          res,
+          error.code === "unavailable" ? ERROR_CODES.commandUnavailable : ERROR_CODES.commandFailed,
+          error.message,
+        );
+        return;
+      }
+      log(`Command failed: ${errorMessage(error)}`, "warning");
+      sendError(res, ERROR_CODES.commandFailed, "The session did not run the command.");
+    }
+  }
   async function handleOpenSession(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const payload = await policy.readPost(req, res, "error", validateOpenSessionPayload);
     if (!payload) return;
@@ -175,6 +229,7 @@ export function createPostRoutes(
     handleSend,
     handleRespond,
     handleQueue,
+    handleCommands,
     handleOpenSession,
   };
 }

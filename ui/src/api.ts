@@ -15,3 +15,5 @@ export { respondToPrompt } from "./connection/prompt-actions";
 export type { RespondOutcome } from "./connection/prompt-actions";
 export { requestQueueChange } from "./connection/queue-actions";
 export { fetchContextUsage, fetchSkills } from "./connection/composer-actions";
+export { fetchCommands, fetchUsage, requestCommand } from "./connection/command-actions";
+export type { CommandOutcome } from "./connection/command-actions";

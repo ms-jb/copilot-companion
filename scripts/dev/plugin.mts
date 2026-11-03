@@ -20,7 +20,7 @@ export function devMock(repoRoot: string): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const pathname = (req.url ?? "").split("?")[0] ?? "";
-        const route = /(?:^|\/)(api\/[a-z]+)$/.exec(pathname)?.[1];
+        const route = /(?:^|\/)(api\/[a-z]+(?:\/[a-z]+)?)$/.exec(pathname)?.[1];
         if (!route || !routes.has(route)) return next();
         handle(route, req, res).catch(() => {
           if (!res.headersSent) error(res, ERROR_CODES.internal, "Mock failed.");

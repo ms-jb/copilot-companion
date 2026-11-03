@@ -2,7 +2,7 @@
 // renderer-facing model (user / assistant / error entries plus a coarse status).
 // Pure and synchronous so it can be unit-tested without the SDK.
 
-import { ACTIVITY_LIMITS, LIMITS } from "./contract.mts";
+import { ACTIVITY_LIMITS, COMMAND_LIMITS, LIMITS } from "./contract.mts";
 import type {
   Activity,
   ActivityItem,
@@ -35,6 +35,10 @@ export interface TranscriptStore {
   mergeHistory(events: readonly SessionEventLike[]): TranscriptChange[];
   /** Records that composer request `requestId` was admitted as `messageId`. */
   tagRequest(messageId: string, requestId: string): TranscriptChange[];
+  /** Adds a host-made plain-text row (a command's result); it is not part of the session's history. */
+  addNotice(text: string, title?: string): TranscriptChange[];
+  /** Forgets everything so `mergeHistory` can rebuild it, for example after a rewind. */
+  reset(): void;
   snapshot(): Snapshot;
 }
 
@@ -42,6 +46,7 @@ const HIDDEN_USER_SOURCE_PREFIXES = ["skill-", "agent-", "system", "hook", "work
 const SYSTEM_TAG = /^\s*<(system[_-]notification|system[_-]reminder)\b/i;
 const MAX_SEEN_EVENTS = 5000;
 const MAX_ERROR_TEXT = 2000;
+const MAX_NOTICE_TEXT = COMMAND_LIMITS.maxNoticeChars;
 const MAX_TOOL_NAME = 80;
 
 /** True for a user.message that the person actually typed (not injected plumbing). */
@@ -68,7 +73,8 @@ export function createTranscriptStore({
   const seenEvents = new Set<string>();
   const finalized = new Set<string>();
   const requestByMessage = new Map<string, string>();
-  const activity = createActivityTracker();
+  let noticeCount = 0;
+  let activity = createActivityTracker();
   let intent: string | undefined;
   function settleStreaming(): TranscriptChange[] {
     const changes: TranscriptChange[] = [];
@@ -288,6 +294,28 @@ export function createTranscriptStore({
     return [putEntry({ ...existing, requestId })];
   }
 
+  function addNotice(text: string, title?: string): TranscriptChange[] {
+    noticeCount += 1;
+    const entry: TranscriptEntry = {
+      id: `notice:${Date.now().toString(36)}-${noticeCount}`,
+      kind: "notice",
+      text: text.length > MAX_NOTICE_TEXT ? `${text.slice(0, MAX_NOTICE_TEXT - 1)}…` : text,
+      timestamp: new Date().toISOString(),
+      ...(title ? { title: title.slice(0, 200) } : {}),
+    };
+    return [putEntry(entry)];
+  }
+
+  function reset(): void {
+    entries = [];
+    status = { phase: "idle" };
+    statusLocked = false;
+    seenEvents.clear();
+    finalized.clear();
+    activity = createActivityTracker();
+    intent = undefined;
+  }
+
   function snapshot(): Snapshot {
     return {
       entries: entries.map((entry) => ({ ...entry })),
@@ -296,5 +324,5 @@ export function createTranscriptStore({
     };
   }
 
-  return { applyEvent, mergeHistory, tagRequest, snapshot };
+  return { applyEvent, mergeHistory, tagRequest, addNotice, reset, snapshot };
 }

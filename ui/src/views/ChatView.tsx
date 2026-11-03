@@ -11,6 +11,8 @@ import { resolvePending, transcriptAttachments, type QueueChange, type SendMode 
 import { useAttachments } from "../features/attachments/useAttachments";
 import { appendDictation } from "../features/dictation/model";
 import { useUnread } from "../features/unread/useUnread";
+import { useCommands } from "../features/commands/useCommands";
+import { CommandDialogs } from "../features/commands/CommandDialogs";
 import styles from "./ChatView.module.css";
 import type { ViewProps } from "./types";
 
@@ -34,6 +36,7 @@ export function ChatView({ connection }: ViewProps) {
   const [uncertain, setUncertain] = useState<UncertainSend | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const root = useRef<HTMLDivElement>(null);
+  const commands = useCommands(connection, (message) => setNotice({ kind: "error", message }));
   // Set synchronously before any await so a double click or key repeat can never send twice.
   const inFlight = useRef(false);
   const [stopping, setStopping] = useState(false);
@@ -94,6 +97,23 @@ export function ChatView({ connection }: ViewProps) {
 
   const submit = async (mode: SendMode = "immediate", override?: string) => {
     const text = override ?? draft;
+    // A slash command the session runs itself (/usage, /compact, /clear...) never goes to the model.
+    if (attachments.items.length === 0 && commands.handles(text)) {
+      if (inFlight.current || !context || locked) return;
+      inFlight.current = true;
+      setBusy(true);
+      setNotice(null);
+      try {
+        const outcome = await commands.run(text);
+        if (outcome.kind === "ok") setDraft(outcome.prefill ?? "");
+        else if (outcome.kind === "failed") setNotice({ kind: "error", message: outcome.message });
+        else markStale();
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+      }
+      return;
+    }
     if (
       inFlight.current ||
       attachments.reading ||
@@ -206,12 +226,14 @@ export function ChatView({ connection }: ViewProps) {
           onStop={onStop}
           stopping={stopping}
           attachments={attachments}
+          commands={commands}
           onDictation={(text) => {
             setDraft((current) => appendDictation(current, text));
             input.current?.focus();
           }}
         />
       </div>
+      <CommandDialogs controller={commands} />
     </div>
   );
 }

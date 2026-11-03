@@ -35,6 +35,9 @@ const ROUTES: Record<string, string> = {
   [`/${API.queue}`]: "POST",
   [`/${API.skills}`]: "GET",
   [`/${API.context}`]: "GET",
+  [`/${API.usage}`]: "GET",
+  [`/${API.commandList}`]: "GET",
+  [`/${API.commands}`]: "POST",
 };
 
 // Writes must be pinned to the provider run the page was loaded from.
@@ -45,6 +48,7 @@ export const PINNED_WRITES = new Set<string>([
   API.reload,
   API.stop,
   API.queue,
+  API.commands,
 ]);
 
 export function allowedMethod(pathname: string): string | undefined {

@@ -37,7 +37,10 @@ function markMessages(entries: readonly TranscriptEntry[], pending: readonly Pen
     ...entries.map((entry) => ({
       key: entry.id,
       timestamp: entry.timestamp,
-      author: entry.kind === "user" || entry.kind === "error" ? entry.kind : ("assistant" as const),
+      author:
+        entry.kind === "user" || entry.kind === "error" || entry.kind === "notice"
+          ? entry.kind
+          : ("assistant" as const),
       entry,
     })),
     ...pending.map((message) => ({

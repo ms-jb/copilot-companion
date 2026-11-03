@@ -9,17 +9,19 @@ import {
 } from "./attachments.mts";
 import { ACTIVITY_LIMITS, type ActivityItem, validateActivity } from "./activity.mts";
 
-export type EntryKind = "user" | "assistant" | "error";
+export type EntryKind = "user" | "assistant" | "error" | "notice";
 export type Phase = "idle" | "working" | "waiting";
 /** What the agent is doing while `phase` is "working". */
 export type Activity = "thinking" | "responding" | "tool";
 export type WaitingFor = "permission" | "input" | "elicitation" | "plan";
 
 export interface TranscriptEntry {
-  /** Stable id: `user:<messageId>`, `assistant:<messageId>` or `error:<eventId>`. */
+  /** Stable id: `user:<messageId>`, `assistant:<messageId>`, `error:<eventId>` or `notice:<n>`. */
   id: string;
   kind: EntryKind;
   text: string;
+  /** A notice's heading, such as the slash command that produced it. Plain text. */
+  title?: string;
   timestamp: string;
   streaming?: boolean;
   /** Set on user entries once the host has matched the acknowledged messageId to a composer requestId. */
@@ -66,6 +68,7 @@ export const ENTRY_KINDS: readonly EntryKind[] = Object.freeze([
   "user",
   "assistant",
   "error",
+  "notice",
 ] as const);
 
 export function validateEntry(entry: unknown): entry is TranscriptEntry {
@@ -73,6 +76,8 @@ export function validateEntry(entry: unknown): entry is TranscriptEntry {
   if (typeof entry.id !== "string" || entry.id.length === 0) return false;
   if (!ENTRY_KINDS.includes(entry.kind as EntryKind)) return false;
   if (typeof entry.text !== "string") return false;
+  if (entry.title !== undefined && (typeof entry.title !== "string" || entry.title.length > 200))
+    return false;
   if (typeof entry.timestamp !== "string") return false;
   if (entry.streaming !== undefined && typeof entry.streaming !== "boolean") return false;
   if (entry.requestId !== undefined && typeof entry.requestId !== "string") return false;

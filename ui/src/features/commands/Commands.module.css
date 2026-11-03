@@ -1,0 +1,15 @@
+/* A slash command's answer: quiet, plain text, wrapped, never taller than a screen. */
+.notice {
+  min-width: 0;
+  background: transparent;
+  border-style: dashed;
+}
+
+.noticeText {
+  color: var(--cc-text);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 22rem;
+  overflow-y: auto;
+}

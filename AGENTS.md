@@ -179,8 +179,12 @@ with new personalization files.
 
 - Loopback only: never bind the provider or gateway to anything but `127.0.0.1`.
 - Every state-changing request keeps the CSRF, generation and session checks in `server.mts`.
-- Nothing is approved automatically: permission requests, questions and plans are answered only by
-  an explicit tap from the user.
+- Nothing is approved on the user's behalf. Permission requests, questions and plans are answered
+  only by an explicit user action (a tap, a menu choice or a typed slash command), never by a
+  model, by transcript text or automatically. User-chosen approval modes such as assisted or
+  allow-all (and autopilot) are allowed when the user selects them in the UI; state-changing native
+  commands (`/compact`, `/clear`, `/rewind`, `/rename`, agent select) likewise run only from such an
+  action, with a confirmation for destructive ones. The CSRF, generation and session checks stay.
 - The phone tunnel stays owner-only. Never add anonymous, tenant or organization access.
 - No secrets in `template.config.json`, the repository or `extension/`: it all ships to the canvas.
 - No external services or API keys in the template itself: dictation is the browser's own

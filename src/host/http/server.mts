@@ -9,6 +9,7 @@ import { loopbackOrigin } from "../../shared/node/security.mts";
 import type { Bridge } from "../session/bridge.mts";
 import type { Logger } from "../logging.mts";
 import type { OpenOutcome } from "../sessions/open.mts";
+import type { MentionService } from "../commands/mentions.mts";
 import { createAssetHandler } from "./assets.mts";
 import { createEventStream } from "./event-stream.mts";
 import { createRequestPolicy } from "./request-policy.mts";
@@ -23,6 +24,8 @@ export interface ProviderServerOptions {
   getSessions?: () => Promise<SessionsInfo>;
   /** Switches the app to a listed session; "unavailable" when this Copilot cannot. */
   openSession?: (targetId: string) => Promise<OpenOutcome>;
+  /** Lists `@` files, `#` issues and `&` sessions for the composer's pickers. */
+  mentions?: MentionService;
   /** The user's source clone for suggested prompts, read on each bootstrap; "" when unknown. */
   getSourceDir?: () => string;
   /** Built renderer directory (index.html + assets/). Missing => placeholder page. */
@@ -63,6 +66,7 @@ export function createProviderServer({
     sessions: [],
   }),
   openSession = async () => "unavailable",
+  mentions = { mentions: async () => [] },
   port: requestedPort = 0,
   generation = randomBytes(16).toString("base64url"),
   csrfToken = randomBytes(32).toString("base64url"),
@@ -98,6 +102,7 @@ export function createProviderServer({
     getShareInfo,
     getSessions,
     openSession,
+    mentions,
     policy,
     assets,
     events,

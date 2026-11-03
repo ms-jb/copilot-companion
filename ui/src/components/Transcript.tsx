@@ -15,6 +15,7 @@ import { WorkingGroup } from "./WorkingGroup";
 import { ArrowDownIcon } from "./ChatIcons";
 import type { RunPosition } from "./grouping";
 import { AssistantMessage, Avatar, ErrorMessage, UserMessage } from "./Message";
+import { NoticeRow } from "../features/commands/NoticeRow";
 import { DaySeparator } from "./Timestamp";
 import { toDate } from "./timeFormat";
 import { buildRows, sameRow, type PendingMessage, type TranscriptRow } from "./transcriptRows";
@@ -106,6 +107,8 @@ function EntryView({
       );
     case "error":
       return <ErrorMessage text={entry.text} timestamp={entry.timestamp} />;
+    case "notice":
+      return <NoticeRow title={entry.title} text={entry.text} timestamp={entry.timestamp} />;
     default:
       return (
         <AssistantMessage

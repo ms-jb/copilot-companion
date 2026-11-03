@@ -12,6 +12,7 @@ import {
 import { pickerKey, rankSkills } from "./model";
 import { insertSkill, insertSlash, slashTokenAt, type DraftEdit } from "./slashToken";
 import { useSkills } from "./useSkills";
+import type { CommandSummary, SkillSummary } from "../../shared";
 
 interface Options {
   /** The draft as the field shows it. */
@@ -21,7 +22,15 @@ interface Options {
   enabled: boolean;
   sessionId: string | undefined;
   field: RefObject<HTMLTextAreaElement | null>;
+  /** The session's built-in and client commands, listed beside its skills at the start of a draft. */
+  commands?: readonly CommandSummary[] | null;
 }
+
+const asSkill = ({ name, description, hint }: CommandSummary): SkillSummary => ({
+  name,
+  description,
+  hint,
+});
 
 /**
  * The composer's `/` skill picker: which skills the slash word at the caret could mean (anywhere in
@@ -29,7 +38,7 @@ interface Options {
  * that fill one in. Choosing a skill only writes `/name ` into the draft; sending it is what runs
  * it, as in the Copilot CLI.
  */
-export function useSkillPicker({ text, onChange, enabled, sessionId, field }: Options) {
+export function useSkillPicker({ text, onChange, enabled, sessionId, field, commands }: Options) {
   const [caret, setCaret] = useState({ start: 0, end: 0 });
   // An IME is still composing a word; the picker waits for the committed text.
   const [composing, setComposing] = useState(false);
@@ -41,11 +50,20 @@ export function useSkillPicker({ text, onChange, enabled, sessionId, field }: Op
   const token = enabled ? slashTokenAt(text, caret.start, caret.end, composing) : null;
   const query = token?.query ?? null;
   const skills = useSkills(sessionId, query !== null);
-  const matches = useMemo(
-    () => (query === null || !skills ? [] : rankSkills(skills, query)),
-    [skills, query],
+  // The session's own commands (`/compact`, `/usage`...) only start a draft, where they run on send.
+  const leading = token !== null && text.slice(0, token.from).trim() === "";
+  const items = useMemo(
+    () =>
+      skills || commands?.length
+        ? [...(commands && leading ? commands.map(asSkill) : []), ...(skills ?? [])]
+        : null,
+    [skills, commands, leading],
   );
-  const available = Boolean(skills?.length);
+  const matches = useMemo(
+    () => (query === null || !items ? [] : rankSkills(items, query)),
+    [items, query],
+  );
+  const available = Boolean(items?.length);
   const open = available && query !== null && dismissed !== text;
   const combobox = useCombobox({ opened: open, onDropdownClose: () => setDismissed(text) });
 
@@ -81,6 +99,8 @@ export function useSkillPicker({ text, onChange, enabled, sessionId, field }: Op
     combobox,
     matches,
     open,
+    /** An IME is composing a word. */
+    composing,
     /** False while the session has no skills to offer. */
     available,
     pick: (name: string) => {
