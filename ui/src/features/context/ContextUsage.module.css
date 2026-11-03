@@ -48,7 +48,6 @@
 
 .label {
   min-width: 3ch;
-  flex: none;
   text-align: start;
   white-space: nowrap;
 }

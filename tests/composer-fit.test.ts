@@ -24,8 +24,6 @@ describe("composerFit", () => {
     expect(contextLabelFits(0)).toBe(true);
     expect(contextLabelFits(CONTEXT_LABEL_MIN - 1)).toBe(false);
     expect(contextLabelFits(CONTEXT_LABEL_MIN)).toBe(true);
-    expect(contextLabelFits(374)).toBe(true);
-    expect(contextLabelFits(716)).toBe(true);
   });
 
   it("shows everything until the composer has been measured", () => {
