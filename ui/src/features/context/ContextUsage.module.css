@@ -48,7 +48,9 @@
 
 .label {
   min-width: 3ch;
+  flex: none;
   text-align: start;
+  white-space: nowrap;
 }
 
 .panel {
@@ -175,6 +177,7 @@
   .trigger {
     min-width: 44px;
     height: 44px;
+    padding-inline: var(--cc-space-1);
     justify-content: center;
   }
 

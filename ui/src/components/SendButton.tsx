@@ -85,6 +85,8 @@ export function SendButton({
   onSubmit: (mode: SendMode) => void;
 }) {
   const size = useTouchSize();
+  // About 12% smaller than the other composer buttons; the touch target stays 44px (see .send).
+  const sendSize = size === 44 ? 38 : 32;
   const button = useRef<HTMLButtonElement>(null);
   const keyHint = useQueueHint(button);
   const [armed, setArmed] = useState(false);
@@ -111,7 +113,7 @@ export function SendButton({
     <Tooltip label="Queue" opened={queueing && !busy} position="top" withArrow>
       <ActionIcon
         ref={button}
-        size={size}
+        size={sendSize}
         radius="xl"
         ml="auto"
         variant={queueing ? "light" : "filled"}

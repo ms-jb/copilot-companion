@@ -67,8 +67,14 @@
     var(--cc-shadow-sm);
 }
 
+/* One inset, --cc-composer-pad, between the card's border and everything inside it: the text, the
+   toolbar's left and right ends and its bottom. The toolbar sits a space-1 under the text. */
+.card {
+  --cc-composer-pad: var(--cc-space-3);
+}
+
 .field {
-  padding: var(--cc-space-4) var(--cc-space-4) 0;
+  padding: var(--cc-composer-pad) var(--cc-composer-pad) 0;
 }
 
 .field .input {
@@ -114,8 +120,7 @@
 }
 
 .footer {
-  min-height: 44px;
-  padding: var(--cc-space-1) var(--cc-space-3) var(--cc-space-2);
+  padding: var(--cc-space-1) var(--cc-composer-pad) var(--cc-composer-pad);
 }
 
 .controls {
@@ -134,6 +139,7 @@
 }
 
 .send {
+  overflow: visible;
   /* Mantine swaps a disabled filled button for the sunken fill, which all but vanishes against the
      composer. Keep a visible boundary and inverse ink instead. */
   --mantine-color-disabled: var(--cc-text-faint);
@@ -145,8 +151,19 @@
   -webkit-touch-callout: none;
 }
 
+/* The disc is smaller than the other buttons; its hit area is not (36px, 44px on touch). */
+.send::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+}
+
 /* 16px stops iOS Safari from zooming into the field. */
 @media (max-width: 768px), (pointer: coarse) {
+  .send::after {
+    inset: -3px;
+  }
   .field .input,
   .mirror {
     font-size: var(--cc-text-lg);
@@ -158,10 +175,6 @@
     padding-inline: max(var(--cc-space-2), env(safe-area-inset-left))
       max(var(--cc-space-2), env(safe-area-inset-right));
     padding-bottom: calc(var(--cc-space-1) + env(safe-area-inset-bottom));
-  }
-
-  .footer {
-    padding-bottom: var(--cc-space-1);
   }
 }
 

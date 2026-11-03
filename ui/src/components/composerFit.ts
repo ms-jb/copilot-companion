@@ -18,3 +18,13 @@ export function composerFit(width: number): ComposerFit {
   if (width === 0 || width >= WIDE_MIN) return "wide";
   return width >= MEDIUM_MIN ? "medium" : "narrow";
 }
+
+/**
+ * Under this the percentage beside the context ring would squeeze the mode chip and the settings
+ * button out of the row, so only the ring shows (its tooltip and panel still give the number).
+ */
+export const CONTEXT_LABEL_MIN = 352;
+
+export function contextLabelFits(width: number): boolean {
+  return width === 0 || width >= CONTEXT_LABEL_MIN;
+}
