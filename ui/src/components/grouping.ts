@@ -1,6 +1,6 @@
 import { dayKey, toDate } from "./timeFormat";
 
-export type Author = "user" | "assistant" | "error";
+export type Author = "user" | "assistant" | "error" | "notice";
 
 export interface RunPosition {
   /** Continues a run of turns by the same author, so it skips the author row. */
@@ -11,7 +11,7 @@ export interface RunPosition {
 
 /**
  * Places each row in its run of turns by the same author on the same local day: only the first turn
- * of a run shows the author row and only the last shows the time. Errors always stand alone.
+ * of a run shows the author row and only the last shows the time. Errors and notices stand alone.
  */
 export function markRuns<T extends { author: Author; timestamp: string }>(
   rows: T[],
@@ -22,7 +22,10 @@ export function markRuns<T extends { author: Author; timestamp: string }>(
     const date = toDate(row.timestamp);
     const day = date ? dayKey(date) : previousDay;
     const continued =
-      row.author !== "error" && row.author === previousAuthor && day === previousDay;
+      row.author !== "error" &&
+      row.author !== "notice" &&
+      row.author === previousAuthor &&
+      day === previousDay;
     previousAuthor = row.author;
     previousDay = day;
     return { ...row, continued, endsRun: true };

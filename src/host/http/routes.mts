@@ -9,11 +9,14 @@ import {
   validateSessions,
   validateSkills,
   validateContextState,
+  validateCommandsInfo,
+  validateUsageInfo,
 } from "../../shared/contract.mts";
 import type { Bootstrap, Identity, ShareInfo } from "../../shared/contract.mts";
 import type { SessionsInfo } from "../../shared/contract.mts";
 import type { TemplateConfig } from "../../shared/node/config.mts";
 import type { Bridge } from "../session/bridge.mts";
+import type { MentionService } from "../commands/mentions.mts";
 import type { Logger } from "../logging.mts";
 import type { OpenOutcome } from "../sessions/open.mts";
 import type { createAssetHandler } from "./assets.mts";
@@ -33,6 +36,7 @@ export function createRoutes({
   getShareInfo,
   getSessions,
   openSession,
+  mentions,
   policy,
   assets,
   events,
@@ -46,11 +50,12 @@ export function createRoutes({
   getShareInfo: () => ShareInfo;
   getSessions: () => Promise<SessionsInfo>;
   openSession: (targetId: string) => Promise<OpenOutcome>;
+  mentions: MentionService;
   policy: RequestPolicy;
   assets: ReturnType<typeof createAssetHandler>;
   events: ReturnType<typeof createEventStream>;
 }) {
-  const posts = createPostRoutes(bridge, policy, log, openSession);
+  const posts = createPostRoutes(bridge, policy, log, openSession, mentions);
   function handleBootstrap(res: ServerResponse): void {
     const { snapshot, controls } = bridge.getSnapshot();
     const { activity: _activity, ...snapshotRest } = snapshot;
@@ -140,6 +145,23 @@ export function createRoutes({
       case API.queue:
         if (method !== "POST") return notAllowed(res, "POST");
         return posts.handleQueue(req, res);
+      case API.commands:
+        if (method !== "POST") return notAllowed(res, "POST");
+        return posts.handleCommands(req, res);
+      case API.commandList: {
+        if (method !== "GET") return notAllowed(res, "GET");
+        const body = await bridge.commands.list().catch(() => null);
+        if (!validateCommandsInfo(body))
+          return sendError(res, ERROR_CODES.internal, "Commands are unavailable.");
+        return sendReadJson(res, body);
+      }
+      case API.usage: {
+        if (method !== "GET") return notAllowed(res, "GET");
+        const body = await bridge.commands.usage().catch(() => null);
+        if (!validateUsageInfo(body))
+          return sendError(res, ERROR_CODES.internal, "Usage is unavailable.");
+        return sendReadJson(res, body);
+      }
       case API.skills: {
         if (method !== "GET") return notAllowed(res, "GET");
         const body = await bridge.listSkills().catch(() => null);

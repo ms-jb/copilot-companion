@@ -40,6 +40,9 @@ export interface MockSession {
     deliver: (text: string) => void;
   }[];
   removedRequestIds: string[];
+  /** The preview's approval mode and selected agent, changed only by the preview's own actions. */
+  approvals: "manual" | "assisted" | "allow-all";
+  agent: string | null;
 }
 
 function createSession(scenario: Scenario): MockSession {
@@ -79,6 +82,8 @@ function createSession(scenario: Scenario): MockSession {
     clients: new Set(),
     queued: [],
     removedRequestIds: [],
+    approvals: "manual",
+    agent: null,
   };
 }
 

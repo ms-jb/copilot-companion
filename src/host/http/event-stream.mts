@@ -151,6 +151,15 @@ export function createEventStream({
         case "activity":
           writeItem(client, event.seq, "activity", event.item);
           break;
+        case "snapshot":
+          client.streaming.clear();
+          writeSse(client, SSE_EVENTS.snapshot, {
+            seq: event.seq,
+            generation,
+            snapshot: event.snapshot,
+            controls: event.controls,
+          });
+          break;
       }
     };
     // Subscribe and catch up in the same tick so no event is missed or duplicated. A page whose

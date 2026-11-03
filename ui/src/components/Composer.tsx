@@ -23,6 +23,10 @@ import { appendDictation, editWithInterim, withInterim } from "../features/dicta
 import { ContextUsageIndicator } from "../features/context/ContextUsageIndicator";
 import { SkillPicker } from "../features/skills/SkillPicker";
 import { useSkillPicker } from "../features/skills/useSkillPicker";
+import { ApprovalsChip, UsageChip } from "../features/commands/ApprovalsChip";
+import { MentionPicker } from "../features/commands/MentionPicker";
+import { useMentionPicker } from "../features/commands/useMentionPicker";
+import type { CommandsController } from "../features/commands/useCommands";
 
 export interface ComposerNotice {
   kind: "error" | "uncertain";
@@ -47,6 +51,8 @@ interface ComposerProps {
   attachments: ReturnType<typeof useAttachments>;
   /** Receives dictated text once it is confirmed; the caller appends it to the draft. */
   onDictation: (text: string) => void;
+  /** The session's native commands, approvals and mentions; the composer works without it. */
+  commands: CommandsController;
 }
 
 // Show the counter only when the limit is close enough to matter.
@@ -66,6 +72,7 @@ export function Composer({
   stopping = false,
   attachments,
   onDictation,
+  commands,
 }: ComposerProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const fieldRef = useMergedRef(field, inputRef);
@@ -89,6 +96,15 @@ export function Composer({
     onChange,
     enabled: !disabled && !busy && !interim,
     sessionId: disabled ? undefined : connection.context?.sessionId,
+    field,
+    commands: commands.commands,
+  });
+  const mentions = useMentionPicker({
+    text: value,
+    onChange,
+    enabled: !disabled && !busy && !interim,
+    composing: skills.composing,
+    commands,
     field,
   });
 
@@ -114,7 +130,7 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (skills.onKeyDown(event)) return;
+    if (skills.onKeyDown(event) || mentions.onKeyDown(event)) return;
     const action = composerAction({
       key: event.key,
       code: event.code,
@@ -167,128 +183,139 @@ export function Composer({
         if (canSend) submit("immediate");
       }}
     >
-      <SkillPicker picker={skills}>
-        <Paper
-          withBorder
-          radius="md"
-          ref={cardRef}
-          className={styles.card}
-          data-composer-fit={fit}
-          data-disabled={disabled || undefined}
-          data-mode={settings.mode}
-        >
-          {attachments.items.length > 0 && (
-            <DraftAttachments
-              items={attachments.items}
-              disabled={attachmentsDisabled}
-              onRemove={(id) => attachments.remove([id])}
-            />
-          )}
-          {attachments.error && <Notice kind="error">{attachments.error}</Notice>}
-          {dictation.state.problem && (
-            <Notice kind="error" onDismiss={dictation.dismiss}>
-              {dictation.state.problem}
-            </Notice>
-          )}
-          {settings.error && <Notice kind="error">{settings.error}</Notice>}
-          {notice && <Notice kind={notice.kind}>{notice.message}</Notice>}
-          <Textarea
-            ref={fieldRef}
-            variant="unstyled"
-            classNames={{ root: styles.field, input: styles.input }}
-            inputContainer={(children) => (
-              <Box className={styles.stack}>
-                {interim && (
-                  <Box ref={mirror} className={styles.mirror} aria-hidden="true">
-                    {value}
-                    <Text span inherit c="dimmed">
-                      {interim}
-                    </Text>
+      <MentionPicker picker={mentions}>
+        <Box>
+          <SkillPicker picker={skills}>
+            <Paper
+              withBorder
+              radius="md"
+              ref={cardRef}
+              className={styles.card}
+              data-composer-fit={fit}
+              data-disabled={disabled || undefined}
+              data-mode={settings.mode}
+            >
+              {attachments.items.length > 0 && (
+                <DraftAttachments
+                  items={attachments.items}
+                  disabled={attachmentsDisabled}
+                  onRemove={(id) => attachments.remove([id])}
+                />
+              )}
+              {attachments.error && <Notice kind="error">{attachments.error}</Notice>}
+              {dictation.state.problem && (
+                <Notice kind="error" onDismiss={dictation.dismiss}>
+                  {dictation.state.problem}
+                </Notice>
+              )}
+              {settings.error && <Notice kind="error">{settings.error}</Notice>}
+              {notice && <Notice kind={notice.kind}>{notice.message}</Notice>}
+              <Textarea
+                ref={fieldRef}
+                variant="unstyled"
+                classNames={{ root: styles.field, input: styles.input }}
+                inputContainer={(children) => (
+                  <Box className={styles.stack}>
+                    {interim && (
+                      <Box ref={mirror} className={styles.mirror} aria-hidden="true">
+                        {value}
+                        <Text span inherit c="dimmed">
+                          {interim}
+                        </Text>
+                      </Box>
+                    )}
+                    {children}
                   </Box>
                 )}
-                {children}
-              </Box>
-            )}
-            {...skills.fieldProps}
-            data-interim={interim ? true : undefined}
-            aria-label={`Message ${assistantName}`}
-            placeholder="Ask anything. Use / for commands…"
-            autosize
-            minRows={2}
-            maxRows={10}
-            maxLength={LIMITS.maxPromptChars}
-            value={shown}
-            readOnly={busy || disabled}
-            aria-disabled={disabled || undefined}
-            onChange={(event) => {
-              skills.track(event.currentTarget);
-              edit(event.currentTarget.value);
-            }}
-            onSelect={(event) => skills.track(event.currentTarget)}
-            onScroll={(event) => {
-              if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop;
-            }}
-            onKeyDown={onKeyDown}
-            onPaste={(event) => {
-              const files = clipboardFiles(event.clipboardData);
-              if (files.length === 0) return;
-              // Preserve ordinary text in a mixed clipboard; never replace it with image markup.
-              if (!event.clipboardData.getData("text/plain")) event.preventDefault();
-              if (!attachmentsDisabled) void attachments.add(files);
-            }}
-            enterKeyHint="send"
-            autoComplete="off"
-          />
-          <Group
-            gap={4}
-            wrap="nowrap"
-            className={styles.footer}
-            data-composer-toolbar
-            data-recording={recording || undefined}
-          >
-            {recording ? (
-              <RecordingBar dictation={dictation} />
-            ) : (
-              <>
-                <ComposerTools
-                  attachments={attachments}
-                  attachmentsDisabled={attachmentsDisabled}
-                  skills={skills}
-                  skillsDisabled={disabled || busy}
-                />
-                <Box className={styles.controls}>
-                  <ModeChip settings={settings} />
-                  <SessionControls settings={settings} fit={fit} />
-                </Box>
-                {shown.length >= COUNTER_FROM && (
-                  <Text
-                    span
-                    size="xs"
-                    c={shown.length >= LIMITS.maxPromptChars ? "red" : "dimmed"}
-                    className={styles.counter}
-                  >
-                    {shown.length.toLocaleString()} / {LIMITS.maxPromptChars.toLocaleString()}
-                  </Text>
+                {...skills.fieldProps}
+                data-interim={interim ? true : undefined}
+                aria-label={`Message ${assistantName}`}
+                placeholder="Ask anything. Use / for commands, @ files, & sessions, # issues…"
+                autosize
+                minRows={2}
+                maxRows={10}
+                maxLength={LIMITS.maxPromptChars}
+                value={shown}
+                readOnly={busy || disabled}
+                aria-disabled={disabled || undefined}
+                onChange={(event) => {
+                  skills.track(event.currentTarget);
+                  mentions.track(event.currentTarget);
+                  edit(event.currentTarget.value);
+                }}
+                onSelect={(event) => {
+                  skills.track(event.currentTarget);
+                  mentions.track(event.currentTarget);
+                }}
+                onScroll={(event) => {
+                  if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop;
+                }}
+                onKeyDown={onKeyDown}
+                onPaste={(event) => {
+                  const files = clipboardFiles(event.clipboardData);
+                  if (files.length === 0) return;
+                  // Preserve ordinary text in a mixed clipboard; never replace it with image markup.
+                  if (!event.clipboardData.getData("text/plain")) event.preventDefault();
+                  if (!attachmentsDisabled) void attachments.add(files);
+                }}
+                enterKeyHint="send"
+                autoComplete="off"
+              />
+              <Group
+                gap={4}
+                wrap="nowrap"
+                className={styles.footer}
+                data-composer-toolbar
+                data-recording={recording || undefined}
+              >
+                {recording ? (
+                  <RecordingBar dictation={dictation} />
+                ) : (
+                  <>
+                    <ComposerTools
+                      attachments={attachments}
+                      attachmentsDisabled={attachmentsDisabled}
+                      skills={skills}
+                      skillsDisabled={disabled || busy}
+                      commands={commands}
+                    />
+                    <Box className={styles.controls}>
+                      <ModeChip settings={settings} />
+                      <ApprovalsChip commands={commands} />
+                      <SessionControls settings={settings} fit={fit} />
+                    </Box>
+                    {shown.length >= COUNTER_FROM && (
+                      <Text
+                        span
+                        size="xs"
+                        c={shown.length >= LIMITS.maxPromptChars ? "red" : "dimmed"}
+                        className={styles.counter}
+                      >
+                        {shown.length.toLocaleString()} / {LIMITS.maxPromptChars.toLocaleString()}
+                      </Text>
+                    )}
+                    {fit !== "narrow" && <UsageChip connection={connection} commands={commands} />}
+                    <ContextUsageIndicator
+                      connection={connection}
+                      withLabel={contextLabelFits(cardWidth)}
+                    />
+                    <MicButton dictation={dictation} disabled={disabled || busy} />
+                  </>
                 )}
-                <ContextUsageIndicator
-                  connection={connection}
-                  withLabel={contextLabelFits(cardWidth)}
+                <SendButton
+                  canSend={canSend}
+                  busy={busy}
+                  disabled={disabled}
+                  showStop={showStop}
+                  stopping={stopping}
+                  onStop={onStop}
+                  onSubmit={submit}
                 />
-                <MicButton dictation={dictation} disabled={disabled || busy} />
-              </>
-            )}
-            <SendButton
-              canSend={canSend}
-              busy={busy}
-              disabled={disabled}
-              showStop={showStop}
-              stopping={stopping}
-              onStop={onStop}
-              onSubmit={submit}
-            />
-          </Group>
-        </Paper>
-      </SkillPicker>
+              </Group>
+            </Paper>
+          </SkillPicker>
+        </Box>
+      </MentionPicker>
     </form>
   );
 }

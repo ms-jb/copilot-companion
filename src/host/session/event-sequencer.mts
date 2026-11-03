@@ -4,6 +4,7 @@ import type {
   PendingPrompt,
   SessionControls,
   SessionStatus,
+  Snapshot,
   TranscriptEntry,
   QueueState,
 } from "../../shared/contract.mts";
@@ -18,13 +19,16 @@ export type BridgeEvent =
   | { seq: number; type: "queue"; queue: QueueState }
   | { seq: number; type: "prompts"; prompts: PendingPrompt[] }
   | { seq: number; type: "context"; context: ContextState }
-  | { seq: number; type: "activity"; item: ActivityItem };
+  | { seq: number; type: "activity"; item: ActivityItem }
+  /** The whole transcript changed under the pages (a rewind): they replace what they show. */
+  | { seq: number; type: "snapshot"; snapshot: Snapshot; controls: SessionControls };
 type Change =
   | TranscriptChange
   | { type: "controls"; controls: SessionControls }
   | { type: "queue"; queue: QueueState }
   | { type: "prompts"; prompts: PendingPrompt[] }
-  | { type: "context"; context: ContextState };
+  | { type: "context"; context: ContextState }
+  | { type: "snapshot"; snapshot: Snapshot; controls: SessionControls };
 
 /** Streaming text (a reply or thinking) is coalesced; everything else is sent at once. */
 type StreamingChange =

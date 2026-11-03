@@ -121,6 +121,11 @@ export const API = Object.freeze({
   queue: "api/queue",
   skills: "api/skills",
   context: "api/context",
+  /** GET: slash commands and the approval mode. */
+  commandList: "api/commands/list",
+  /** POST: one user-chosen command action (run a command, set approvals, rewind, mentions...). */
+  commands: "api/commands",
+  usage: "api/usage",
   // Served by the gateway itself (phone only), never forwarded to the provider.
   pushKey: "api/push/key",
   pushSubscribe: "api/push/subscribe",

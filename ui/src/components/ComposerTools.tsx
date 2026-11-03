@@ -3,6 +3,8 @@ import { useRef, useState } from "react";
 import { ATTACHMENT_ACCEPT } from "../features/attachments/files";
 import type { useAttachments } from "../features/attachments/useAttachments";
 import type { SkillPickerState } from "../features/skills/useSkillPicker";
+import { CommandMenuItems } from "../features/commands/CommandMenuItems";
+import type { CommandsController } from "../features/commands/useCommands";
 import { ComposerIconButton } from "./ComposerIconButton";
 
 const PaperclipIcon = () => (
@@ -50,11 +52,13 @@ export function ComposerTools({
   attachmentsDisabled,
   skills,
   skillsDisabled,
+  commands,
 }: {
   attachments: ReturnType<typeof useAttachments>;
   attachmentsDisabled: boolean;
   skills: SkillPickerState;
   skillsDisabled: boolean;
+  commands: CommandsController;
 }) {
   const [menuOpened, setMenuOpened] = useState(false);
   const resetPicker = useRef<() => void>(null);
@@ -110,6 +114,7 @@ export function ComposerTools({
                 Use a skill
               </Menu.Item>
             )}
+            <CommandMenuItems commands={commands} disabled={skillsDisabled} />
           </Menu.Dropdown>
         </Menu>
       )}

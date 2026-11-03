@@ -31,6 +31,9 @@ import type { ExtensionsRpcLike } from "./actions.mts";
 import { createQueueTracker, type QueueRpcLike, type QueueOutcome } from "./queue.mts";
 import { createContextTracker, type ContextRpcLike } from "./context.mts";
 import { createSkillCatalog, type SkillsRpcLike } from "../skills/catalog.mts";
+import { createCommandsService } from "../commands/service.mts";
+import type { CommandsRpcLike, CommandsService } from "../commands/service.mts";
+import type { MentionsRpcLike } from "../commands/mentions.mts";
 
 /** The slice of the SDK session the bridge uses. Tests can pass a fake. */
 export interface SessionLike {
@@ -46,7 +49,9 @@ export interface SessionLike {
   readonly rpc?: ControlsRpcLike &
     PromptsRpcLike &
     ContextRpcLike &
-    SkillsRpcLike & {
+    SkillsRpcLike &
+    CommandsRpcLike &
+    MentionsRpcLike & {
       extensions?: ExtensionsRpcLike;
       abort?: (params: { reason?: string }) => Promise<unknown>;
       queue?: QueueRpcLike;
@@ -74,6 +79,8 @@ export interface Bridge {
   listSkills(): Promise<SkillsInfo>;
   readContext(): Promise<ContextState | null>;
   changeQueue(change: QueueChange): Promise<QueueOutcome>;
+  /** The user-chosen slash commands and session actions the composer offers. */
+  commands: CommandsService;
 }
 export interface SessionBridge extends Bridge {
   /** Resolves once history has been merged (or failed to load). */
@@ -132,8 +139,38 @@ export function createSessionBridge(
     },
   );
   const actions = createSessionActions(session, log);
+  const snapshotNow = () => ({
+    ...store.snapshot(),
+    prompts: prompts.list(),
+    queue: queue.snapshot(),
+    context: context.snapshot(),
+  });
+  // Rebuilds the transcript from the session's own history, serialized so quick rewinds can't interleave.
+  let resyncing: Promise<void> = Promise.resolve();
+  function resync(): Promise<void> {
+    resyncing = resyncing
+      .then(async () => {
+        const historyEvents = await session.getEvents();
+        if (disposed || !Array.isArray(historyEvents)) return;
+        store.reset();
+        store.mergeHistory(historyEvents);
+        events.emitNow({ type: "snapshot", snapshot: snapshotNow(), controls: controls.get() });
+      })
+      .catch((error: unknown) => {
+        log(`Could not reload the conversation: ${describeSessionError(error)}`, "warning");
+      });
+    return resyncing;
+  }
+  const commands = createCommandsService(session, {
+    log,
+    notify: (text, title) => {
+      if (!disposed) events.emit(store.addNotice(text, title));
+    },
+    resync,
+  });
   function onSessionEvent(event: SessionEventLike): void {
     if (!event.agentId) {
+      if (event.type === "session.snapshot_rewind") void resync();
       if (event.type === "user.message") {
         const id = event.data?.messageId ?? event.id;
         if (typeof id === "string") queue.confirmed(id);
@@ -184,16 +221,12 @@ export function createSessionBridge(
     ready,
     getSnapshot: () => ({
       seq: events.seq,
-      snapshot: {
-        ...store.snapshot(),
-        prompts: prompts.list(),
-        queue: queue.snapshot(),
-        context: context.snapshot(),
-      },
+      snapshot: snapshotNow(),
       controls: controls.get(),
     }),
     subscribe: events.subscribe,
     send: sends.send,
+    commands,
     listSkills: () => skills.list(),
     readContext: async () => ((await context.refresh()) === "failed" ? null : context.snapshot()),
     changeQueue: (change) => queue.change(change),

@@ -15,9 +15,11 @@ import {
   validateRespondPayload,
   validateSendPayload,
   validateQueuePayload,
+  validateCommandPayload,
 } from "../../src/shared/contract.mts";
 import type { loadConfig } from "../../src/shared/node/config.mts";
 import { COOKIE, CSRF_TOKEN, SCENARIOS, SESSION_ID, SAMPLE_SKILLS } from "./fixtures.mts";
+import { commandsInfo, handleCommandAction, SAMPLE_USAGE } from "./commands-fixture.mts";
 import type { Scenario } from "./fixtures.mts";
 import {
   applyChange,
@@ -102,6 +104,7 @@ export function createMockHandler(options: {
       route === API.respond ||
       route === API.reload ||
       route === API.queue ||
+      route === API.commands ||
       route === API.stop
         ? "POST"
         : "GET";
@@ -142,6 +145,20 @@ export function createMockHandler(options: {
         return json(res, 200, mockSessionList(scenarioOf(req), session.status.phase));
       case API.skills:
         return json(res, 200, SAMPLE_SKILLS);
+      case API.commandList:
+        return json(res, 200, commandsInfo(session));
+      case API.usage:
+        return json(res, 200, SAMPLE_USAGE);
+      case API.commands: {
+        if (!checkWrite(req, res)) return;
+        const parsed = validateCommandPayload(await readJson(req));
+        if (!parsed.ok) return error(res, parsed.code, parsed.message);
+        if (parsed.value.sessionId !== SESSION_ID)
+          return error(res, ERROR_CODES.sessionMismatch, "Wrong session.");
+        await sleep(200);
+        const answer = handleCommandAction(session, generation, parsed.value.action);
+        return json(res, answer.status, answer.body);
+      }
       case API.context:
         broadcast(session, "context", { context: session.context });
         return json(res, 200, session.context);
@@ -294,6 +311,8 @@ export function createMockHandler(options: {
         setStatus(session, { phase: "idle" });
         return json(res, 200, { ok: true, status: "stopped" });
       }
+      default:
+        return error(res, ERROR_CODES.notFound, "Not available in the preview.");
     }
   };
 }

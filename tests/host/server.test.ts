@@ -21,6 +21,7 @@ const posts = [
   [API.reload, {}],
   [API.stop, {}],
   [API.queue, { action: "remove", id: "queued-1" }],
+  [API.commands, { action: { type: "clear" } }],
   [API.openSession, { targetId: "00000000-0000-4000-8000-000000000002" }],
 ] as const;
 
@@ -38,7 +39,31 @@ beforeEach(async () => {
     changeQueue: vi.fn<Bridge["changeQueue"]>(async () => "done"),
   };
   const openSession = vi.fn(async (_targetId: string) => "opened" as const);
-  effects = [...Object.values(actions), openSession];
+  const commands = {
+    list: vi.fn<Bridge["commands"]["list"]>(async () => ({ available: true, commands: [] })),
+    run: vi.fn<Bridge["commands"]["run"]>(async () => ({ kind: "done" })),
+    setApprovals: vi.fn<Bridge["commands"]["setApprovals"]>(async () => ({ kind: "done" })),
+    agents: vi.fn<Bridge["commands"]["agents"]>(async () => ({ kind: "done" })),
+    setAgent: vi.fn<Bridge["commands"]["setAgent"]>(async () => ({ kind: "done" })),
+    rewindPoints: vi.fn<Bridge["commands"]["rewindPoints"]>(async () => ({ kind: "done" })),
+    rewind: vi.fn<Bridge["commands"]["rewind"]>(async () => ({ kind: "done" })),
+    clear: vi.fn<Bridge["commands"]["clear"]>(async () => ({ kind: "done" })),
+    usage: vi.fn<Bridge["commands"]["usage"]>(async () => ({
+      available: true,
+      remainingPercent: 50,
+      linesAdded: 1,
+      linesRemoved: 0,
+    })),
+  };
+  effects = [
+    ...Object.values(actions),
+    openSession,
+    commands.run,
+    commands.setApprovals,
+    commands.setAgent,
+    commands.rewind,
+    commands.clear,
+  ];
   getSessions = vi.fn<() => Promise<SessionsInfo>>(async () => ({
     sessionId: "session-1",
     source: "app",
@@ -47,6 +72,7 @@ beforeEach(async () => {
   }));
   bridge = {
     ...actions,
+    commands,
     sessionId: "session-1",
     getSnapshot: () => ({ seq: 0, snapshot: { entries: [], status: { phase: "idle" } }, controls }),
     subscribe: () => () => {},
@@ -121,7 +147,7 @@ it.each(posts)("guards every %s POST before dispatch", async (path, fields) => {
   expect((await post(path, body)).body).toMatchObject({ ok: true });
 });
 
-it.each([API.skills, API.context])(
+it.each([API.skills, API.context, API.commandList, API.usage])(
   "guards read-only %s by method, Host, Origin and capability",
   async (path) => {
     for (const [url, options] of [

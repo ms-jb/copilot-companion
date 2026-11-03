@@ -207,6 +207,20 @@ Fenced code is highlighted lazily with `highlight.js` and has a clipboard action
 
 Preview fixtures include a skill catalog, context usage, code fences and tool activity (`?state=busy`).
 
+### Native commands and mentions
+
+The composer reaches the session's own slash commands through `src/host/commands/service.mts`
+(`rpc.commands.list/invoke`, `permissions`, `agent`, `history`, `usage`/`quota`), each
+feature-detected. `GET api/commands/list` returns the commands (built-ins, skills, client commands
+and the composer's own `/help`, `/clear`, `/rewind`, `/agent`) plus the approval mode;
+`POST api/commands` runs one user-chosen action behind the usual CSRF, generation and session checks.
+A text answer becomes a host-made `notice` transcript row (plain text, never Markdown or HTML);
+`/clear` and `/rewind` use `history.rewind` and the host then sends one `snapshot` event so every page
+replaces its transcript. `/clear` is a rewind to the first message because `history.clearContext`
+only works inside a tool call. The `@` `#` `&` pickers (`mentions.mts`) use the session's host-driven
+completions when it advertises them, else `git ls-files`, the `gh` CLI and the sessions list.
+`GET api/usage` feeds the quota chip. The phone gateway forwards all three paths.
+
 ## Changing the structure
 
 1. Add or update characterization tests for the area.
