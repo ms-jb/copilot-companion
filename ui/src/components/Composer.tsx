@@ -6,7 +6,7 @@ import type { Connection } from "../useConnection";
 import { AlertIcon } from "./ChatIcons";
 import { SendButton } from "./SendButton";
 import { useTouchSize } from "./touchSize";
-import { composerFit } from "./composerFit";
+import { composerFit, contextLabelFits } from "./composerFit";
 import { ComposerTools } from "./ComposerTools";
 import { ModeChip } from "./controls/ModeChip";
 import { handleModeShortcut } from "./controls/mode";
@@ -272,7 +272,10 @@ export function Composer({
                     {shown.length.toLocaleString()} / {LIMITS.maxPromptChars.toLocaleString()}
                   </Text>
                 )}
-                <ContextUsageIndicator connection={connection} withLabel={false} />
+                <ContextUsageIndicator
+                  connection={connection}
+                  withLabel={contextLabelFits(cardWidth)}
+                />
                 <MicButton dictation={dictation} disabled={disabled || busy} />
               </>
             )}

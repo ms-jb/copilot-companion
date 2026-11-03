@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { composerFit, MEDIUM_MIN, WIDE_MIN } from "../ui/src/components/composerFit.ts";
+import {
+  composerFit,
+  CONTEXT_LABEL_MIN,
+  contextLabelFits,
+  MEDIUM_MIN,
+  WIDE_MIN,
+} from "../ui/src/components/composerFit.ts";
 import { settingsParts, settingsSummary } from "../ui/src/components/controls/labels.ts";
 import type { SessionControls } from "../src/shared/contract.mts";
 
@@ -12,6 +18,12 @@ describe("composerFit", () => {
     expect(composerFit(WIDE_MIN - 1)).toBe("medium");
     expect(composerFit(WIDE_MIN)).toBe("wide");
     expect(composerFit(1000)).toBe("wide");
+  });
+
+  it("shows the context percentage unless the composer is too narrow to keep the mode chip whole", () => {
+    expect(contextLabelFits(0)).toBe(true);
+    expect(contextLabelFits(CONTEXT_LABEL_MIN - 1)).toBe(false);
+    expect(contextLabelFits(CONTEXT_LABEL_MIN)).toBe(true);
   });
 
   it("shows everything until the composer has been measured", () => {
