@@ -10,6 +10,7 @@ import { createSessionActions } from "./actions.mjs";
 import { createQueueTracker } from "./queue.mjs";
 import { createContextTracker } from "./context.mjs";
 import { createSkillCatalog } from "../skills/catalog.mjs";
+import { createCommandsService } from "../commands/service.mjs";
 export function createSessionBridge(session, { store = createTranscriptStore(), log = () => { }, controls = createControlsService(session, { log }), prompts = createPromptService(session, { log }), coalesceMs = 50, sendTimeoutMs = LIMITS.sendTimeoutMs, } = {}) {
     let disposed = false;
     const events = createEventSequencer({ log, coalesceMs });
@@ -36,8 +37,41 @@ export function createSessionBridge(session, { store = createTranscriptStore(), 
         },
     });
     const actions = createSessionActions(session, log);
+    const snapshotNow = () => ({
+        ...store.snapshot(),
+        prompts: prompts.list(),
+        queue: queue.snapshot(),
+        context: context.snapshot(),
+    });
+    // Rebuilds the transcript from the session's own history, serialized so quick rewinds can't interleave.
+    let resyncing = Promise.resolve();
+    function resync() {
+        resyncing = resyncing
+            .then(async () => {
+            const historyEvents = await session.getEvents();
+            if (disposed || !Array.isArray(historyEvents))
+                return;
+            store.reset();
+            store.mergeHistory(historyEvents);
+            events.emitNow({ type: "snapshot", snapshot: snapshotNow(), controls: controls.get() });
+        })
+            .catch((error) => {
+            log(`Could not reload the conversation: ${describeSessionError(error)}`, "warning");
+        });
+        return resyncing;
+    }
+    const commands = createCommandsService(session, {
+        log,
+        notify: (text, title) => {
+            if (!disposed)
+                events.emit(store.addNotice(text, title));
+        },
+        resync,
+    });
     function onSessionEvent(event) {
         if (!event.agentId) {
+            if (event.type === "session.snapshot_rewind")
+                void resync();
             if (event.type === "user.message") {
                 const id = event.data?.messageId ?? event.id;
                 if (typeof id === "string")
@@ -91,16 +125,12 @@ export function createSessionBridge(session, { store = createTranscriptStore(), 
         ready,
         getSnapshot: () => ({
             seq: events.seq,
-            snapshot: {
-                ...store.snapshot(),
-                prompts: prompts.list(),
-                queue: queue.snapshot(),
-                context: context.snapshot(),
-            },
+            snapshot: snapshotNow(),
             controls: controls.get(),
         }),
         subscribe: events.subscribe,
         send: sends.send,
+        commands,
         listSkills: () => skills.list(),
         readContext: async () => ((await context.refresh()) === "failed" ? null : context.snapshot()),
         changeQueue: (change) => queue.change(change),

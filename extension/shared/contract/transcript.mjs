@@ -20,6 +20,7 @@ export const ENTRY_KINDS = Object.freeze([
     "user",
     "assistant",
     "error",
+    "notice",
 ]);
 export function validateEntry(entry) {
     if (!isPlainObject(entry))
@@ -29,6 +30,8 @@ export function validateEntry(entry) {
     if (!ENTRY_KINDS.includes(entry.kind))
         return false;
     if (typeof entry.text !== "string")
+        return false;
+    if (entry.title !== undefined && (typeof entry.title !== "string" || entry.title.length > 200))
         return false;
     if (typeof entry.timestamp !== "string")
         return false;

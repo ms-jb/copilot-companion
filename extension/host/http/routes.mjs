@@ -1,9 +1,9 @@
-import { API, CONTRACT_VERSION, ERROR_CODES, IDENTITY_APP, LIMITS, toPublicOrigin, validateSessions, validateSkills, validateContextState, } from "../../shared/contract.mjs";
+import { API, CONTRACT_VERSION, ERROR_CODES, IDENTITY_APP, LIMITS, toPublicOrigin, validateSessions, validateSkills, validateContextState, validateCommandsInfo, validateUsageInfo, } from "../../shared/contract.mjs";
 import { createPostRoutes } from "./post-routes.mjs";
 import { isRead } from "./request-policy.mjs";
 import { errorMessage, notAllowed, sendError, sendJson, sendReadJson } from "./responses.mjs";
-export function createRoutes({ config, bridge, generation, csrfToken, log, getSourceDir, getShareInfo, getSessions, openSession, policy, assets, events, }) {
-    const posts = createPostRoutes(bridge, policy, log, openSession);
+export function createRoutes({ config, bridge, generation, csrfToken, log, getSourceDir, getShareInfo, getSessions, openSession, mentions, policy, assets, events, }) {
+    const posts = createPostRoutes(bridge, policy, log, openSession, mentions);
     function handleBootstrap(res) {
         const { snapshot, controls } = bridge.getSnapshot();
         const { activity: _activity, ...snapshotRest } = snapshot;
@@ -108,6 +108,26 @@ export function createRoutes({ config, bridge, generation, csrfToken, log, getSo
                 if (method !== "POST")
                     return notAllowed(res, "POST");
                 return posts.handleQueue(req, res);
+            case API.commands:
+                if (method !== "POST")
+                    return notAllowed(res, "POST");
+                return posts.handleCommands(req, res);
+            case API.commandList: {
+                if (method !== "GET")
+                    return notAllowed(res, "GET");
+                const body = await bridge.commands.list().catch(() => null);
+                if (!validateCommandsInfo(body))
+                    return sendError(res, ERROR_CODES.internal, "Commands are unavailable.");
+                return sendReadJson(res, body);
+            }
+            case API.usage: {
+                if (method !== "GET")
+                    return notAllowed(res, "GET");
+                const body = await bridge.commands.usage().catch(() => null);
+                if (!validateUsageInfo(body))
+                    return sendError(res, ERROR_CODES.internal, "Usage is unavailable.");
+                return sendReadJson(res, body);
+            }
             case API.skills: {
                 if (method !== "GET")
                     return notAllowed(res, "GET");

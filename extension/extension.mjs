@@ -12,6 +12,7 @@ import { markerTime, watchInstall } from "./host/install-watch.mjs";
 import { startProvider } from "./host/provider.mjs";
 import { createSessionsReader } from "./host/sessions/reader.mjs";
 import { createSessionOpener } from "./host/sessions/open.mjs";
+import { createMentionService } from "./host/commands/mentions.mjs";
 const extensionDir = dirname(fileURLToPath(import.meta.url));
 const uiDir = join(extensionDir, "ui");
 // Read before any await, so a build installed while this one starts up is still noticed.
@@ -38,6 +39,7 @@ catch (error) {
 let bridge = null;
 let getSessions;
 let openSession;
+let mentions;
 let resolveBridge = () => { };
 const bridgeReady = new Promise((resolve) => {
     resolveBridge = resolve;
@@ -60,7 +62,7 @@ const chat = createChatCanvas({
             sessionId: session?.sessionId ?? "",
             uiDir,
             log,
-            serverOptions: { getSessions, openSession },
+            serverOptions: { getSessions, openSession, mentions },
         });
     },
 });
@@ -85,6 +87,11 @@ getSessions = createSessionsReader({
     },
 });
 openSession = createSessionOpener({ session: joined, listSessions: getSessions });
+mentions = createMentionService({
+    rpc: () => joined.rpc,
+    getSessions,
+    log,
+});
 await Promise.race([
     bridge.ready,
     new Promise((resolve) => setTimeout(resolve, 10000).unref()),

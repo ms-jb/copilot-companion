@@ -20,6 +20,9 @@ export const ERROR_CODES = Object.freeze({
     queueUnavailable: "queue_unavailable",
     queueItemGone: "queue_item_gone",
     queueFailed: "queue_failed",
+    commandUnavailable: "command_unavailable",
+    /** The session refused or failed the command; the message says why, in the session's words. */
+    commandFailed: "command_failed",
     notConnected: "not_connected",
     internal: "internal_error",
     /** The prompt was already answered (here or in another client) or is no longer waiting. */
@@ -50,6 +53,8 @@ export const HTTP_STATUS_BY_CODE = Object.freeze({
     [ERROR_CODES.queueUnavailable]: 501,
     [ERROR_CODES.queueItemGone]: 409,
     [ERROR_CODES.queueFailed]: 502,
+    [ERROR_CODES.commandUnavailable]: 501,
+    [ERROR_CODES.commandFailed]: 502,
     [ERROR_CODES.notConnected]: 503,
     [ERROR_CODES.internal]: 500,
     [ERROR_CODES.promptResolved]: 409,

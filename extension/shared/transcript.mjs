@@ -1,7 +1,7 @@
 // Authoritative transcript store for the host. Turns raw session events into the small,
 // renderer-facing model (user / assistant / error entries plus a coarse status).
 // Pure and synchronous so it can be unit-tested without the SDK.
-import { ACTIVITY_LIMITS, LIMITS } from "./contract.mjs";
+import { ACTIVITY_LIMITS, COMMAND_LIMITS, LIMITS } from "./contract.mjs";
 import { createActivityTracker, isHiddenTool, oneLine } from "./activity.mjs";
 import { upsertEntry } from "./entries.mjs";
 import { transcriptAttachments } from "./contract/attachments.mjs";
@@ -9,6 +9,7 @@ const HIDDEN_USER_SOURCE_PREFIXES = ["skill-", "agent-", "system", "hook", "work
 const SYSTEM_TAG = /^\s*<(system[_-]notification|system[_-]reminder)\b/i;
 const MAX_SEEN_EVENTS = 5000;
 const MAX_ERROR_TEXT = 2000;
+const MAX_NOTICE_TEXT = COMMAND_LIMITS.maxNoticeChars;
 const MAX_TOOL_NAME = 80;
 /** True for a user.message that the person actually typed (not injected plumbing). */
 export function isVisibleUserMessage(event) {
@@ -35,7 +36,8 @@ export function createTranscriptStore({ maxEntries = LIMITS.maxEntries, } = {}) 
     const seenEvents = new Set();
     const finalized = new Set();
     const requestByMessage = new Map();
-    const activity = createActivityTracker();
+    let noticeCount = 0;
+    let activity = createActivityTracker();
     let intent;
     function settleStreaming() {
         const changes = [];
@@ -258,6 +260,26 @@ export function createTranscriptStore({ maxEntries = LIMITS.maxEntries, } = {}) 
             return [];
         return [putEntry({ ...existing, requestId })];
     }
+    function addNotice(text, title) {
+        noticeCount += 1;
+        const entry = {
+            id: `notice:${Date.now().toString(36)}-${noticeCount}`,
+            kind: "notice",
+            text: text.length > MAX_NOTICE_TEXT ? `${text.slice(0, MAX_NOTICE_TEXT - 1)}…` : text,
+            timestamp: new Date().toISOString(),
+            ...(title ? { title: title.slice(0, 200) } : {}),
+        };
+        return [putEntry(entry)];
+    }
+    function reset() {
+        entries = [];
+        status = { phase: "idle" };
+        statusLocked = false;
+        seenEvents.clear();
+        finalized.clear();
+        activity = createActivityTracker();
+        intent = undefined;
+    }
     function snapshot() {
         return {
             entries: entries.map((entry) => ({ ...entry })),
@@ -265,5 +287,5 @@ export function createTranscriptStore({ maxEntries = LIMITS.maxEntries, } = {}) 
             activity: activity.items(),
         };
     }
-    return { applyEvent, mergeHistory, tagRequest, snapshot };
+    return { applyEvent, mergeHistory, tagRequest, addNotice, reset, snapshot };
 }
