@@ -1,18 +1,11 @@
 import { Button, CheckIcon, Menu, Stack, Text, VisuallyHidden } from "@mantine/core";
 import { useEffect, useState } from "react";
 import { fetchUsage } from "../../api";
-import type { ApprovalMode } from "../../shared";
 import { ComposerTooltip } from "../../components/ComposerIconButton";
 import { CONTROL_SIZE } from "../../components/controlSize";
 import type { Connection } from "../../useConnection";
 import { APPROVAL_LABELS } from "./model";
 import type { CommandsController } from "./useCommands";
-
-const APPROVAL_COLORS: Record<ApprovalMode, string> = {
-  manual: "gray",
-  assisted: "yellow",
-  "allow-all": "orange",
-};
 
 /** The approval modes as menu items, in the "+" menu and under the chip. The user picks; nothing else does. */
 export function ApprovalItems({ commands }: { commands: CommandsController }) {
@@ -40,50 +33,6 @@ export function ApprovalItems({ commands }: { commands: CommandsController }) {
         </Menu.Item>
       ))}
     </>
-  );
-}
-
-/**
- * Shows the approval mode while it is looser than asking every time, so it is never forgotten, and
- * lists the modes to change it. Hidden in the default mode and when the session can't report one.
- */
-export function ApprovalsChip({ commands }: { commands: CommandsController }) {
-  const [opened, setOpened] = useState(false);
-  const { approvals } = commands;
-  if (!approvals || approvals.mode === "manual") return null;
-  const { label } = APPROVAL_LABELS[approvals.mode];
-  return (
-    <Menu
-      opened={opened}
-      onChange={setOpened}
-      position="top-start"
-      offset={8}
-      width={280}
-      shadow="md"
-      disabled={commands.working}
-    >
-      <Menu.Target>
-        <ComposerTooltip label="Change approvals" hidden={opened}>
-          <Button
-            variant="light"
-            color={APPROVAL_COLORS[approvals.mode]}
-            radius="md"
-            size="compact-sm"
-            h={CONTROL_SIZE}
-            px="xs"
-            fw={400}
-            flex="none"
-            aria-label={`Approvals: ${label}`}
-            aria-haspopup="menu"
-          >
-            {label}
-          </Button>
-        </ComposerTooltip>
-      </Menu.Target>
-      <Menu.Dropdown>
-        <ApprovalItems commands={commands} />
-      </Menu.Dropdown>
-    </Menu>
   );
 }
 

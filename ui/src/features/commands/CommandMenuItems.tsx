@@ -1,5 +1,4 @@
 import { Menu } from "@mantine/core";
-import { ApprovalItems } from "./ApprovalsChip";
 import type { CommandsController } from "./useCommands";
 
 /** The "+" menu's session actions, each shown only when this Copilot lists the command behind it. */
@@ -17,16 +16,9 @@ export function CommandMenuItems({
       </Menu.Item>
     ) : null;
   const hasActions = ["compact", "rewind", "clear", "agent", "rename", "usage"].some(commands.has);
-  if (!hasActions && !commands.approvals) return null;
+  if (!hasActions) return null;
   return (
     <>
-      {commands.approvals && (
-        <>
-          <Menu.Divider />
-          <Menu.Label>Approvals</Menu.Label>
-          <ApprovalItems commands={commands} />
-        </>
-      )}
       {hasActions && (
         <>
           <Menu.Divider />

@@ -2,6 +2,7 @@ import { Button, Group, Loader, Popover, RingProgress, Text, UnstyledButton } fr
 import { useEffect, useRef, useState } from "react";
 import { fetchContextUsage } from "../../api";
 import { ComposerTooltip } from "../../components/ComposerIconButton";
+import type { CommandsController } from "../commands/useCommands";
 import type { Connection } from "../../useConnection";
 import {
   describeCompaction,
@@ -21,9 +22,12 @@ const TONE_COLORS = { ok: "accent", warn: "yellow", danger: "red" } as const;
  */
 export function ContextUsageIndicator({
   connection,
+  commands,
   withLabel = true,
 }: {
   connection: Connection;
+  /** Runs the native /compact from the popover; the button is hidden when Copilot lacks it. */
+  commands?: CommandsController;
   /** Show the percentage next to the ring (hide it where space is tight). */
   withLabel?: boolean;
 }) {
@@ -187,17 +191,33 @@ export function ContextUsageIndicator({
               {error}
             </Text>
           )}
-          {actions.refresh && (
+          {(actions.refresh || commands?.has("compact")) && (
             <Group gap="xs" justify="flex-end" className={styles.actions}>
-              <Button
-                size="compact-xs"
-                variant="subtle"
-                disabled={offline || working}
-                loading={working}
-                onClick={() => void run()}
-              >
-                Refresh
-              </Button>
+              {commands?.has("compact") && (
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  disabled={offline || compacting || commands.working}
+                  loading={compacting}
+                  onClick={() => {
+                    setOpened(false);
+                    void commands.runNamed("/compact");
+                  }}
+                >
+                  Compact
+                </Button>
+              )}
+              {actions.refresh && (
+                <Button
+                  size="compact-xs"
+                  variant="subtle"
+                  disabled={offline || working}
+                  loading={working}
+                  onClick={() => void run()}
+                >
+                  Refresh
+                </Button>
+              )}
             </Group>
           )}
         </Popover.Dropdown>

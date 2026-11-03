@@ -23,7 +23,7 @@ import { appendDictation, editWithInterim, withInterim } from "../features/dicta
 import { ContextUsageIndicator } from "../features/context/ContextUsageIndicator";
 import { SkillPicker } from "../features/skills/SkillPicker";
 import { useSkillPicker } from "../features/skills/useSkillPicker";
-import { ApprovalsChip, UsageChip } from "../features/commands/ApprovalsChip";
+import { UsageChip } from "../features/commands/ApprovalsChip";
 import { MentionPicker } from "../features/commands/MentionPicker";
 import { useMentionPicker } from "../features/commands/useMentionPicker";
 import type { CommandsController } from "../features/commands/useCommands";
@@ -280,8 +280,7 @@ export function Composer({
                       commands={commands}
                     />
                     <Box className={styles.controls}>
-                      <ModeChip settings={settings} />
-                      <ApprovalsChip commands={commands} />
+                      <ModeChip settings={settings} commands={commands} />
                       <SessionControls settings={settings} fit={fit} />
                     </Box>
                     {shown.length >= COUNTER_FROM && (
@@ -296,6 +295,7 @@ export function Composer({
                     )}
                     {fit !== "narrow" && <UsageChip connection={connection} commands={commands} />}
                     <ContextUsageIndicator
+                      commands={commands}
                       connection={connection}
                       withLabel={contextLabelFits(cardWidth)}
                     />
