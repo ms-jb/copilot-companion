@@ -56,9 +56,9 @@ interface ComposerIconButtonProps extends ButtonProps, Omit<ActionIconProps, "si
 }
 
 /**
- * Every icon button in the composer toolbar: one ActionIcon variant, radius and size (36px with a
- * 24px), one tooltip, never a native `title`. A disabled button stays hoverable so
- * its tooltip can say why, and ignores clicks.
+ * Every icon button in the composer toolbar: one ActionIcon variant, radius and size (24px), one
+ * tooltip, never a native `title`. A disabled button stays hoverable so its tooltip can say why,
+ * and ignores clicks.
  */
 export function ComposerIconButton({
   label,

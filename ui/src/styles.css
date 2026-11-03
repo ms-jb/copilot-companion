@@ -165,12 +165,8 @@ body {
 /* One focus ring for every control: 2px, 2px clear of the element, following its radius. Where an
    ancestor scrolls or clips (its overflow), either give the ring room with padding and an equal
    negative margin, or draw it inside with outline-offset: calc(var(--cc-focus-offset) * -1). */
-:focus-visible {
-  outline: var(--cc-focus-width) solid var(--cc-focus);
-  outline-offset: var(--cc-focus-offset);
-}
-
-/* Mantine's own controls draw the same ring (its class would otherwise pick its own colour). */
+/* The second selector keeps Mantine's own controls on the same ring (its class would otherwise pick its colour). */
+:focus-visible,
 :root .mantine-focus-auto:focus-visible {
   outline: var(--cc-focus-width) solid var(--cc-focus);
   outline-offset: var(--cc-focus-offset);

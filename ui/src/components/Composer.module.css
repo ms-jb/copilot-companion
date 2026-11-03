@@ -15,6 +15,10 @@
    outer shadow), and it can never be clipped by an ancestor. */
 .card {
   --cc-edge: var(--cc-border-strong);
+  /* One inset between the card's border and the text and the toolbar's ends. */
+  --cc-composer-pad: var(--cc-space-2);
+  --cc-composer-fz: var(--cc-text-sm);
+  --cc-composer-lh: 20px;
   width: 100%;
   max-width: var(--cc-content-max, 760px);
   margin-inline: auto;
@@ -59,13 +63,6 @@
 
 .card[data-disabled] {
   --cc-edge: var(--cc-border);
-}
-
-/* One inset, --cc-composer-pad, between the card's border and the text and the toolbar's ends. */
-.card {
-  --cc-composer-pad: var(--cc-space-2);
-  --cc-composer-fz: var(--cc-text-sm);
-  --cc-composer-lh: 20px;
 }
 
 .field {
