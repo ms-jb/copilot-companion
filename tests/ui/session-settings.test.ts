@@ -1,4 +1,4 @@
-import { MantineProvider } from "@mantine/core";
+import { MantineProvider, Menu } from "@mantine/core";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vite-plus/test";
@@ -16,12 +16,13 @@ import {
   type SessionSettings,
 } from "../../ui/src/components/controls/useSessionSettings";
 import { SessionControls } from "../../ui/src/components/controls/SessionControls";
+import { SettingsPanel } from "../../ui/src/components/controls/SettingsPanel";
 import {
-  SettingsPanel,
   effortChoices,
+  filterChoices,
   modelChoices,
   tierChoices,
-} from "../../ui/src/components/controls/SettingsPanel";
+} from "../../ui/src/components/controls/choices";
 import { theme } from "../../ui/src/theme";
 import type { Connection } from "../../ui/src/useConnection";
 import type { ModelOption, SessionControls as Controls } from "../../src/shared/contract.mts";
@@ -47,21 +48,24 @@ const CONTROLS: Controls = {
   models: [OPUS, { id: "small", name: "Model C (fast)" }],
 };
 
+// The panel is a Menu.Dropdown, so it renders inside an open menu (not in a portal).
 const panel = (controls: Controls, props: Partial<Parameters<typeof SettingsPanel>[0]> = {}) =>
   render(
-    createElement(SettingsPanel, {
-      controls,
-      live: controls,
-      showModel: true,
-      showEffort: true,
-      showTier: true,
-      disabled: false,
-      touch: false,
-      portal: false,
-      onListOpen: () => {},
-      apply: () => {},
-      ...props,
-    }),
+    createElement(
+      Menu,
+      { opened: true, withinPortal: false, transitionProps: { duration: 0 } },
+      createElement(Menu.Target, null, createElement("span")),
+      createElement(SettingsPanel, {
+        controls,
+        live: controls,
+        showModel: true,
+        showEffort: true,
+        showTier: true,
+        disabled: false,
+        apply: () => {},
+        ...props,
+      }),
+    ),
   );
 
 const connection = (controls: Controls) =>
@@ -72,16 +76,35 @@ const connection = (controls: Controls) =>
     markStale: () => {},
   }) as unknown as Connection;
 
-it("groups the settings under their own labels, with the value in use selected", () => {
+/** The `aria-checked` rows of a rendered panel, as `label` -> checked. */
+const rows = (html: string) =>
+  [...html.matchAll(/role="menuitemradio"[^>]*aria-checked="(true|false)"[\s\S]*?<\/button>/g)].map(
+    (row) => ({
+      checked: row[1] === "true",
+      text: row[0].replace(/<[^>]+>/g, "|").replace(/\|+/g, "|"),
+    }),
+  );
+
+it("groups the settings under their own labels, with the value in use checked", () => {
   const html = panel(CONTROLS);
   for (const label of ["Model", "Reasoning effort", "Context window"]) {
-    expect(html).toContain(label);
+    expect(html).toContain(`>${label}<`);
   }
   expect(html).not.toMatch(/>Mode</);
-  expect(html).toMatch(/checked=""[^>]*value="high"/);
-  expect(html).toMatch(/checked=""[^>]*value="default"/);
+  const checked = rows(html)
+    .filter((row) => row.checked)
+    .map((row) => row.text);
+  expect(checked).toHaveLength(3);
+  expect(checked[0]).toContain("Claude Opus 5.5");
+  expect(checked[1]).toContain("High");
+  expect(checked[2]).toContain("Standard");
   expect(html).toContain("200k token window");
-  expect(html).toContain('value="Claude Opus 5.5"');
+});
+
+it("opens with nothing focused and no nested list: rows only, no input or select", () => {
+  const html = panel(CONTROLS);
+  expect(html).not.toContain("<input");
+  expect(html).not.toContain('aria-haspopup="listbox"');
 });
 
 it("shows only the rows the session offers", () => {
@@ -90,22 +113,47 @@ it("shows only the rows the session offers", () => {
   expect(html).toContain("Reasoning effort");
 });
 
-it("turns a long effort list into a select instead of a cramped row of buttons", () => {
+it("lists a long effort list as rows too, in the order the model reports", () => {
   const many = ["none", "minimal", "low", "medium", "high"];
   const controls = { ...CONTROLS, models: [{ ...OPUS, reasoningEfforts: many }] };
-  const html = panel(controls);
-  expect(html.match(/mantine-Select-input/g)).toHaveLength(2);
-  expect(html.match(/mantine-SegmentedControl-root/g)).toHaveLength(1);
   expect(effortChoices(controls).map((choice) => choice.value)).toEqual(many);
+  expect(rows(panel(controls)).filter((row) => /\|(None|Minimal)\|/.test(row.text))).toHaveLength(
+    2,
+  );
 });
 
-it("disables the rows while offline", () => {
-  expect(panel(CONTROLS, { disabled: true })).toMatch(/<input[^>]*disabled[^>]*value="low"/);
+it("filters a long model list only on a mouse, and keeps the field out of the way otherwise", () => {
+  const models = Array.from({ length: 9 }, (_, index) => ({
+    id: `m${index}`,
+    name: `Model ${index}`,
+  }));
+  const long = { ...CONTROLS, modelId: "m0", models };
+  expect(panel(long)).toContain('placeholder="Filter models"');
+  expect(panel(CONTROLS)).not.toContain("Filter models");
+  const shortList = { ...CONTROLS, models: models.slice(0, 8), modelId: "m0" };
+  expect(panel(shortList)).not.toContain("Filter models");
+  expect(filterChoices(modelChoices(long), " MODEL 3 ").map((choice) => choice.value)).toEqual([
+    "m3",
+  ]);
+  expect(filterChoices(modelChoices(long), "")).toHaveLength(9);
+  expect(filterChoices(modelChoices(long), "zzz")).toEqual([]);
 });
 
-it("grows fields to 44px on touch through Mantine's variables", () => {
-  expect(panel(CONTROLS, { touch: true })).toContain("--input-height:2.75rem");
-  expect(panel(CONTROLS)).not.toContain("--input-height:2.75rem");
+it("hides a setting with nothing to choose, like effort on a model without it", () => {
+  const html = panel({ ...CONTROLS, modelId: "small" }, { showTier: false });
+  expect(html).not.toContain("Reasoning effort");
+  expect(html).toContain("Model C (fast)");
+});
+
+it("disables every row while offline and rows for a model the session doesn't list", () => {
+  expect(rows(panel(CONTROLS, { disabled: true }))).not.toHaveLength(0);
+  expect(
+    panel(CONTROLS, { disabled: true }).match(/role="menuitemradio"[^>]*disabled/g),
+  ).toHaveLength(rows(panel(CONTROLS)).length);
+  const ghost = panel({ ...CONTROLS, modelId: "ghost" });
+  const ghostRow = rows(ghost).find((row) => row.text.includes("ghost"));
+  expect(ghostRow?.checked).toBe(true);
+  expect(ghost).toMatch(/aria-checked="true"[^>]*disabled|disabled[^>]*aria-checked="true"/);
 });
 
 it("lists only what the session reports, adding an unlisted current model as a choice", () => {
@@ -150,7 +198,7 @@ it("opens one settings control: an icon when narrow, the model and effort when m
   expect(medium).toContain(">Claude Opus 5.5</span>");
   expect(medium).toContain("> · High<");
   expect(medium).not.toContain(" title=");
-  expect(medium).toContain('aria-haspopup="dialog"');
+  expect(medium).toContain('aria-haspopup="menu"');
   expect(medium).toContain('aria-expanded="false"');
 });
 

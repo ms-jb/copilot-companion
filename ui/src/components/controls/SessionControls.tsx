@@ -1,5 +1,5 @@
-import { Button, Drawer, Loader, Popover } from "@mantine/core";
-import { useEffect, useState, type JSX } from "react";
+import { Button, CheckIcon, Loader, Menu } from "@mantine/core";
+import { useState, type JSX } from "react";
 import type { ComposerFit } from "../composerFit";
 import { ComposerIconButton, ComposerTooltip } from "../ComposerIconButton";
 import { useTouchSize } from "../touchSize";
@@ -22,10 +22,11 @@ const SlidersIcon = ({ size }: { size: number }) => (
 
 /**
  * The composer's native session settings: one control that shows the model and effort in use and
- * opens a grouped panel for model, reasoning effort and context window (an icon on a narrow
- * composer). Only controls the host verified are offered, and options come only from the session. A
- * change the session applies after the current turn keeps a spinner on the control until it lands;
- * a failed change is announced by the composer. The mode has its own chip (`ModeChip`).
+ * opens a menu, like the mode chip's, grouping model, reasoning effort and context window (an icon
+ * on a narrow composer). Only controls the host verified are offered, and options come only from
+ * the session. A change the session applies after the current turn keeps a spinner on the control
+ * until it lands; a failed change is announced by the composer. The mode has its own chip
+ * (`ModeChip`).
  */
 export function SessionControls({
   settings,
@@ -35,13 +36,8 @@ export function SessionControls({
   fit: ComposerFit;
 }): JSX.Element | null {
   const size = useTouchSize();
-  const touch = size === 44;
   const [opened, setOpened] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
   const { live, controls, requested, disabled, apply } = settings;
-  useEffect(() => {
-    if (!opened) setListOpen(false);
-  }, [opened]);
   const { available } = live;
   const showTier = available.contextTier && (activeModel(live)?.contextTiers?.length ?? 0) > 1;
   const showModel = available.model;
@@ -52,7 +48,6 @@ export function SessionControls({
   const shown = { model: showModel, effort: showEffort, tier: showTier };
   const summary = settingsSummary(controls, shown, fit === "wide");
   const { model, rest } = settingsParts(controls, shown, fit === "wide");
-  const toggle = () => setOpened((current) => !current);
   const trigger =
     fit === "narrow" ? (
       <ComposerIconButton
@@ -60,9 +55,6 @@ export function SessionControls({
         tip="Session settings"
         active={opened}
         hideTip={opened}
-        aria-haspopup="dialog"
-        aria-expanded={opened}
-        onClick={toggle}
       >
         <SlidersIcon size={20} />
       </ComposerIconButton>
@@ -85,9 +77,6 @@ export function SessionControls({
             ) : undefined
           }
           aria-label={`Session settings: ${summary}`}
-          aria-haspopup="dialog"
-          aria-expanded={opened}
-          onClick={toggle}
         >
           {model ? (
             <>
@@ -100,60 +89,27 @@ export function SessionControls({
         </Button>
       </ComposerTooltip>
     );
-  const panel = (
-    <SettingsPanel
-      controls={controls}
-      live={live}
-      showModel={showModel}
-      showEffort={showEffort}
-      showTier={showTier}
-      disabled={disabled}
-      touch={touch}
-      portal={touch}
-      onListOpen={setListOpen}
-      apply={apply}
-    />
-  );
-
-  // A touch screen gets a bottom sheet: it stays clear of the on-screen keyboard and the thumb.
-  if (touch) {
-    return (
-      <>
-        {trigger}
-        <Drawer
-          opened={opened}
-          onClose={() => setOpened(false)}
-          closeOnEscape={!listOpen}
-          position="bottom"
-          radius="md"
-          // A bottom drawer is a fixed height by default; this sheet is as tall as its settings.
-          styles={{
-            content: { height: "auto", maxHeight: "85dvh" },
-            body: {
-              paddingBottom: "calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom))",
-            },
-          }}
-          title="Session settings"
-        >
-          {panel}
-        </Drawer>
-      </>
-    );
-  }
   return (
-    <Popover
+    <Menu
       opened={opened}
       onChange={setOpened}
-      closeOnEscape={!listOpen}
       position="top-start"
-      width={340}
       offset={8}
+      width={300}
       shadow="md"
-      trapFocus
-      returnFocus
+      closeOnItemClick={false}
+      checkIcon={<CheckIcon size={12} />}
     >
-      <Popover.Target>{trigger}</Popover.Target>
-      <Popover.Dropdown maw="calc(100vw - 16px)">{panel}</Popover.Dropdown>
-    </Popover>
+      <Menu.Target>{trigger}</Menu.Target>
+      <SettingsPanel
+        controls={controls}
+        live={live}
+        showModel={showModel}
+        showEffort={showEffort}
+        showTier={showTier}
+        disabled={disabled}
+        apply={apply}
+      />
+    </Menu>
   );
 }
