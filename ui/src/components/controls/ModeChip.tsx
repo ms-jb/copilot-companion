@@ -2,7 +2,7 @@ import { Button, CheckIcon, Loader, Menu, Stack, Text, VisuallyHidden } from "@m
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SESSION_MODES, type SessionMode } from "../../shared";
 import { ComposerTooltip } from "../ComposerIconButton";
-import { useTouchSize } from "../touchSize";
+import { CONTROL_SIZE } from "../controlSize";
 import { MODE_LABELS } from "./labels";
 import { MODE_COLORS } from "./mode";
 import type { SessionSettings } from "./useSessionSettings";
@@ -48,7 +48,6 @@ const MODE_ICONS: Record<SessionMode, ReactNode> = {
  */
 export function ModeChip({ settings }: { settings: SessionSettings }) {
   const { mode, requested, disabled, apply } = settings;
-  const size = useTouchSize();
   const [opened, setOpened] = useState(false);
   const spoken = useRef(mode);
   const [announcement, setAnnouncement] = useState("");
@@ -78,16 +77,16 @@ export function ModeChip({ settings }: { settings: SessionSettings }) {
             <Button
               variant={mode === "interactive" ? "subtle" : "light"}
               color={color}
-              radius="md"
-              size="compact-sm"
-              h={size}
-              px="xs"
+              radius="sm"
+              size="compact-xs"
+              h={CONTROL_SIZE}
+              px={6}
               fw={400}
               flex="none"
               data-mode={mode}
               leftSection={
                 requested && "mode" in requested ? (
-                  <Loader size={14} color="currentColor" />
+                  <Loader size={12} color="currentColor" />
                 ) : undefined
               }
               aria-label={`Mode: ${label}`}
@@ -106,7 +105,7 @@ export function ModeChip({ settings }: { settings: SessionSettings }) {
               color={MODE_COLORS[option] === "gray" ? undefined : MODE_COLORS[option]}
               leftSection={MODE_ICONS[option]}
               rightSection={option === mode ? <CheckIcon size={12} /> : null}
-              mih={size}
+              mih={CONTROL_SIZE + 4}
               onClick={() => option !== mode && apply({ mode: option })}
             >
               <Stack gap={0}>

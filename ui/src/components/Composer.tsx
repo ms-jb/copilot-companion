@@ -5,7 +5,6 @@ import { LIMITS, type SendMode } from "../shared";
 import type { Connection } from "../useConnection";
 import { AlertIcon } from "./ChatIcons";
 import { SendButton } from "./SendButton";
-import { useTouchSize } from "./touchSize";
 import { composerFit, contextLabelFits } from "./composerFit";
 import { ComposerTools } from "./ComposerTools";
 import { ModeChip } from "./controls/ModeChip";
@@ -71,7 +70,6 @@ export function Composer({
   const field = useRef<HTMLTextAreaElement>(null);
   const fieldRef = useMergedRef(field, inputRef);
   const mirror = useRef<HTMLDivElement>(null);
-  const size = useTouchSize();
   const settings = useSessionSettings(connection);
   const { ref: cardRef, width: cardWidth } = useElementSize<HTMLDivElement>();
   const fit = composerFit(cardWidth);
@@ -172,7 +170,7 @@ export function Composer({
       <SkillPicker picker={skills}>
         <Paper
           withBorder
-          radius="lg"
+          radius="md"
           ref={cardRef}
           className={styles.card}
           data-composer-fit={fit}
@@ -242,7 +240,7 @@ export function Composer({
             autoComplete="off"
           />
           <Group
-            gap={size === 44 ? 4 : "xs"}
+            gap={4}
             wrap="nowrap"
             className={styles.footer}
             data-composer-toolbar

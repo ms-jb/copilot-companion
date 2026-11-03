@@ -28,7 +28,6 @@
   display: flex;
   gap: var(--cc-space-2);
   padding: var(--cc-space-2);
-  min-height: 44px;
   border-radius: var(--cc-radius-sm);
   color: var(--cc-text);
   text-decoration: none;
@@ -39,8 +38,7 @@ a.row:hover {
 }
 
 a.row:focus-visible {
-  outline: 2px solid var(--cc-focus);
-  outline-offset: -2px;
+  outline-offset: calc(var(--cc-focus-offset) * -1);
 }
 
 .dot {

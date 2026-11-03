@@ -23,13 +23,6 @@
   }
 }
 
-@media (max-width: 480px) and (pointer: coarse) {
-  .trigger {
-    width: 44px;
-    height: 44px;
-  }
-}
-
 .url {
   font-family: var(--cc-font-mono);
   font-size: var(--cc-text-sm);

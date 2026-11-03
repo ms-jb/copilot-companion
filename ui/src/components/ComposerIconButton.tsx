@@ -1,7 +1,7 @@
 import { ActionIcon, Tooltip, type ActionIconProps } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { cloneElement, type ComponentPropsWithRef, type ReactElement, type ReactNode } from "react";
-import { useTouchSize } from "./touchSize";
+import { CONTROL_SIZE } from "./controlSize";
 
 /** Tooltips are a mouse affordance: touch screens name a button by its `aria-label` alone. */
 const CAN_HOVER = "(hover: hover)";
@@ -57,7 +57,7 @@ interface ComposerIconButtonProps extends ButtonProps, Omit<ActionIconProps, "si
 
 /**
  * Every icon button in the composer toolbar: one ActionIcon variant, radius and size (36px with a
- * mouse, 44px on touch), one tooltip, never a native `title`. A disabled button stays hoverable so
+ * 24px), one tooltip, never a native `title`. A disabled button stays hoverable so
  * its tooltip can say why, and ignores clicks.
  */
 export function ComposerIconButton({
@@ -72,14 +72,13 @@ export function ComposerIconButton({
   ref,
   ...rest
 }: ComposerIconButtonProps) {
-  const size = useTouchSize();
   return (
     <ComposerTooltip label={tip} hidden={hideTip}>
       <ActionIcon
         {...rest}
         ref={ref}
-        size={size}
-        radius="md"
+        size={CONTROL_SIZE}
+        radius="sm"
         variant={active ? "light" : "subtle"}
         color={color}
         aria-label={label}

@@ -19,10 +19,3 @@
 .button[data-active] {
   color: var(--cc-text);
 }
-
-@media (pointer: coarse) {
-  .button {
-    width: 44px;
-    height: 44px;
-  }
-}

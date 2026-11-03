@@ -15,7 +15,7 @@
   flex: none;
   min-height: var(--cc-topbar-height);
   margin-inline: calc(var(--cc-space-3) * -1);
-  padding-inline: calc(var(--cc-space-3) + var(--cc-space-1)) var(--cc-space-3);
+  padding-inline: calc(var(--cc-space-3) + var(--cc-space-2)) var(--cc-space-3);
   border-bottom: 1px solid color-mix(in srgb, var(--cc-border) 70%, transparent);
 }
 
@@ -81,6 +81,10 @@
   color: var(--cc-text);
 }
 
+.navLink:focus-visible {
+  outline-offset: calc(var(--cc-focus-offset) * -1);
+}
+
 .navLink[aria-current="page"] {
   background: var(--cc-accent-soft);
   color: var(--cc-text);
@@ -94,10 +98,4 @@
 /* The unread count sits at the end of the row. */
 .unread {
   margin-inline-start: auto;
-}
-
-@media (pointer: coarse) {
-  .navLink {
-    min-height: 44px;
-  }
 }

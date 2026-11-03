@@ -2,7 +2,7 @@ import { Button, CheckIcon, Loader, Menu } from "@mantine/core";
 import { useState, type JSX } from "react";
 import type { ComposerFit } from "../composerFit";
 import { ComposerIconButton, ComposerTooltip } from "../ComposerIconButton";
-import { useTouchSize } from "../touchSize";
+import { CONTROL_SIZE } from "../controlSize";
 import { activeModel, settingsParts, settingsSummary } from "./labels";
 import { SettingsPanel } from "./SettingsPanel";
 import type { SessionSettings } from "./useSessionSettings";
@@ -35,7 +35,6 @@ export function SessionControls({
   settings: SessionSettings;
   fit: ComposerFit;
 }): JSX.Element | null {
-  const size = useTouchSize();
   const [opened, setOpened] = useState(false);
   const { live, controls, requested, disabled, apply } = settings;
   const { available } = live;
@@ -56,24 +55,24 @@ export function SessionControls({
         active={opened}
         hideTip={opened}
       >
-        <SlidersIcon size={20} />
+        <SlidersIcon size={16} />
       </ComposerIconButton>
     ) : (
       <ComposerTooltip label={`Session settings: ${summary}`} hidden={opened}>
         <Button
           variant={opened ? "light" : "subtle"}
           color="gray"
-          radius="md"
-          size="compact-sm"
-          h={size}
-          px="xs"
+          radius="sm"
+          size="compact-xs"
+          h={CONTROL_SIZE}
+          px={6}
           fw={400}
           maw="100%"
           miw={0}
           classNames={{ root: styles.chip, inner: styles.inner, label: styles.label }}
           leftSection={
             requested && !("mode" in requested) ? (
-              <Loader size={14} color="currentColor" />
+              <Loader size={12} color="currentColor" />
             ) : undefined
           }
           aria-label={`Session settings: ${summary}`}

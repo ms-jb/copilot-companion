@@ -14,7 +14,7 @@ interface IconButtonProps {
   tooltipOnFocus?: boolean;
 }
 
-/** Quiet square icon button for shell chrome; 44px touch target on coarse pointers. */
+/** Quiet square icon button for shell chrome. */
 export function IconButton({
   label,
   onClick,

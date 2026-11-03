@@ -83,6 +83,7 @@ export function ContextUsageIndicator({
             <UnstyledButton
               className={styles.trigger}
               data-tone={usage ? tone : "empty"}
+              data-bare={withLabel ? undefined : true}
               aria-label={compacting ? `${summary}. Compacting.` : summary}
               aria-haspopup="dialog"
               aria-expanded={opened}

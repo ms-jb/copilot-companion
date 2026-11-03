@@ -181,9 +181,9 @@
   text-align: left;
 }
 
-.code pre:focus-visible {
-  outline: 2px solid var(--cc-focus);
-  outline-offset: -2px;
+.code pre:focus-visible,
+.codeHeader :focus-visible {
+  outline-offset: calc(var(--cc-focus-offset) * -1);
 }
 
 .code pre {

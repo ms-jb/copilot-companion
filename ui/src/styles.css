@@ -35,6 +35,8 @@
   --cc-success: var(--fgColor-success, #1a7f37);
   --cc-success-soft: var(--bgColor-success-muted, #dafbe1);
   --cc-focus: var(--color-focus-outline, var(--cc-accent));
+  --cc-focus-width: 2px;
+  --cc-focus-offset: 2px;
 
   /* Shape */
   --cc-radius-sm: 6px;
@@ -160,9 +162,18 @@ body {
   color: var(--cc-text);
 }
 
+/* One focus ring for every control: 2px, 2px clear of the element, following its radius. Where an
+   ancestor scrolls or clips (its overflow), either give the ring room with padding and an equal
+   negative margin, or draw it inside with outline-offset: calc(var(--cc-focus-offset) * -1). */
 :focus-visible {
-  outline: 2px solid var(--cc-focus);
-  outline-offset: 2px;
+  outline: var(--cc-focus-width) solid var(--cc-focus);
+  outline-offset: var(--cc-focus-offset);
+}
+
+/* Mantine's own controls draw the same ring (its class would otherwise pick its own colour). */
+:root .mantine-focus-auto:focus-visible {
+  outline: var(--cc-focus-width) solid var(--cc-focus);
+  outline-offset: var(--cc-focus-offset);
 }
 
 * {

@@ -1,4 +1,4 @@
-/* The composer's skill picker: a list above the card, rows big enough to tap. */
+/* The composer's skill picker: a list above the card. */
 .dropdown {
   padding: var(--cc-space-1);
 }
@@ -14,7 +14,6 @@
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  min-height: 44px;
 }
 
 /* A soft highlight keeps the dimmed description readable on the active row. */

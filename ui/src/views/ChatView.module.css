@@ -16,8 +16,8 @@
 }
 
 .activity {
-  padding-inline: max(var(--cc-space-4), env(safe-area-inset-left))
-    max(var(--cc-space-4), env(safe-area-inset-right));
+  padding-inline: max(var(--cc-space-3), env(safe-area-inset-left))
+    max(var(--cc-space-3), env(safe-area-inset-right));
 }
 
 .activityInner {

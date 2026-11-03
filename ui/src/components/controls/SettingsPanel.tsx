@@ -1,7 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { Menu, ScrollArea, Stack, Text } from "@mantine/core";
 import type { ContextTier, ControlChange, SessionControls as Controls } from "../../shared";
-import { useTouchSize } from "../touchSize";
 import { effectiveEffort } from "./labels";
 import { effortChoices, filterChoices, modelChoices, tierChoices, type Choice } from "./choices";
 
@@ -63,7 +62,7 @@ function ChoiceGroup({
  * Model, Reasoning effort and Context window, each only when the host verified it (the mode has
  * its own chip). A row applies as soon as it is picked and the menu stays open so related settings
  * can be changed together. Options come only from the session. Nothing takes focus when the menu
- * opens; a filter field appears only above a long model list, and never on touch.
+ * opens; a filter field appears only above a long model list.
  */
 export function SettingsPanel({
   controls,
@@ -83,11 +82,9 @@ export function SettingsPanel({
   disabled: boolean;
   apply: (change: ControlChange) => void;
 }): ReactNode {
-  const touch = useTouchSize() === 44;
   const [query, setQuery] = useState("");
   const models = modelChoices(live);
-  // A search field raises the on-screen keyboard; touch scrolls the list instead.
-  const searchable = showModel && !touch && models.length > SEARCH_THRESHOLD;
+  const searchable = showModel && models.length > SEARCH_THRESHOLD;
   const effort = effectiveEffort(controls);
   const sections: { key: string; node: ReactNode }[] = [];
   if (showModel) {

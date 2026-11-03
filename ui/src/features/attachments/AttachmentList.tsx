@@ -17,7 +17,7 @@ function Item({
   children?: ReactNode;
 }) {
   return (
-    <Paper component="li" withBorder radius="md" className={styles.item}>
+    <Paper component="li" radius="md" className={styles.item}>
       {preview && (
         <Image
           src={preview}
@@ -83,8 +83,8 @@ export function DraftAttachments({
         >
           <ComposerTooltip label={`Remove ${file.name}`}>
             <CloseButton
-              size={44}
-              iconSize={18}
+              size={24}
+              iconSize={14}
               aria-label={`Remove ${file.name}`}
               disabled={disabled}
               onClick={() => onRemove(id)}

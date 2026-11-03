@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { SendMode } from "../shared";
 import { Icon, SendIcon, StopIcon } from "./ChatIcons";
 import { createSendPress, queueHintAfter, queuesOnEnter, type QueueHintEvent } from "./sendPress";
-import { useTouchSize } from "./touchSize";
+import { CONTROL_SIZE } from "./controlSize";
 import styles from "./Composer.module.css";
 
 // Like the Copilot app's round button: Stop is a grey disc, Send an inverse (high contrast) one.
@@ -84,9 +84,6 @@ export function SendButton({
   onStop?: () => void;
   onSubmit: (mode: SendMode) => void;
 }) {
-  const size = useTouchSize();
-  // About 12% smaller than the other composer buttons; the touch target stays 44px (see .send).
-  const sendSize = size === 44 ? 38 : 32;
   const button = useRef<HTMLButtonElement>(null);
   const keyHint = useQueueHint(button);
   const [armed, setArmed] = useState(false);
@@ -113,14 +110,13 @@ export function SendButton({
     <Tooltip label="Queue" opened={queueing && !busy} position="top" withArrow>
       <ActionIcon
         ref={button}
-        size={sendSize}
+        size={CONTROL_SIZE}
         radius="xl"
-        ml="auto"
         variant={queueing ? "light" : "filled"}
         className={styles.send}
         vars={showStop ? stopColors : queueing ? undefined : sendColors}
         loading={busy || stopping}
-        loaderProps={{ size: 14 }}
+        loaderProps={{ size: 12 }}
         disabled={showStop ? disabled || stopping : !canSend}
         aria-label={
           showStop
@@ -158,11 +154,11 @@ export function SendButton({
         }}
       >
         {showStop ? (
-          <StopIcon size={16} />
+          <StopIcon size={14} />
         ) : queueing ? (
-          <QueueIcon size={16} />
+          <QueueIcon size={14} />
         ) : (
-          <SendIcon size={16} />
+          <SendIcon size={14} />
         )}
       </ActionIcon>
     </Tooltip>

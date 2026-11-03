@@ -10,8 +10,7 @@
   gap: var(--cc-space-2);
   min-width: 0;
   max-width: 100%;
-  min-height: 44px;
-  padding-inline: var(--cc-space-2);
+  padding: var(--cc-space-1) var(--cc-space-2);
   background: var(--cc-surface-sunken);
 }
 
