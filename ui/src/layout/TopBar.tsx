@@ -1,4 +1,4 @@
-import { Indicator } from "@mantine/core";
+import { Group, Indicator, Title } from "@mantine/core";
 import { InstallApp } from "../components/share/InstallApp";
 import { Notifications } from "../components/share/Notifications";
 import { OpenOnPhone } from "../components/share/OpenOnPhone";
@@ -32,7 +32,7 @@ export function TopBar(props: TopBarProps) {
   const unreadHere = !sidebarOpen && unread > 0;
   const toggleLabel = phone ? "Open navigation" : sidebarOpen ? "Hide sidebar" : "Show sidebar";
   return (
-    <header className={classes.topBar}>
+    <Group component="header" wrap="nowrap" className={classes.topBar}>
       <IconButton
         label={unreadHere ? `${toggleLabel}, ${unreadLabel(unread)}` : toggleLabel}
         onClick={props.onToggleSidebar}
@@ -44,14 +44,16 @@ export function TopBar(props: TopBarProps) {
           label={unread > 99 ? "99+" : unread}
           size={16}
           offset={2}
-          inline
           processing={false}
+          classNames={{ root: classes.indicator }}
         >
           {phone ? <MenuIcon /> : <SidebarIcon />}
         </Indicator>
       </IconButton>
-      <h1 className={classes.title}>{title}</h1>
-      <div className={classes.actions}>
+      <Title order={1} className={classes.title}>
+        {title}
+      </Title>
+      <Group gap={0} wrap="nowrap" className={classes.actions}>
         <OpenOnPhone connection={connection} />
         <InstallApp />
         <Notifications assistantName={connection.config?.assistantName ?? "Copilot"} />
@@ -64,7 +66,7 @@ export function TopBar(props: TopBarProps) {
         >
           <AsideIcon />
         </IconButton>
-      </div>
-    </header>
+      </Group>
+    </Group>
   );
 }

@@ -24,7 +24,11 @@
 
 .actions {
   flex: none;
-  display: flex;
-  align-items: center;
   gap: var(--cc-space-1);
+}
+
+/* The Indicator wraps only the icon; a grid keeps that wrapper exactly the icon's size. */
+.indicator {
+  display: grid;
+  place-items: center;
 }

@@ -8,13 +8,26 @@
   color: var(--cc-text);
 }
 
-/* Icon only on narrow screens; the accessible name stays on the button. */
+/* Icon only on narrow screens; the accessible name stays on the button. It matches IconButton:
+   a centered square with the same tap target. */
 @media (max-width: 480px) {
   .label {
     display: none;
   }
+  .trigger {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
   .trigger :global(.mantine-Button-section) {
     margin-inline-end: 0;
+  }
+}
+
+@media (max-width: 480px) and (pointer: coarse) {
+  .trigger {
+    width: 44px;
+    height: 44px;
   }
 }
 

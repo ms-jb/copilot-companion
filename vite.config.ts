@@ -35,7 +35,6 @@ const mantineDebt = [
   "ui/src/features/sessions/SessionsSection.tsx",
   "ui/src/layout/Shell.tsx",
   "ui/src/layout/Sidebar.tsx",
-  "ui/src/layout/TopBar.tsx",
   "ui/src/views/panels/AddPanelCard.tsx",
 ];
 const uiRestrictedImports = [
