@@ -25,6 +25,22 @@ from native Mantine components (next section) and the existing `--cc-*` tokens.
 `EXTENSION_NAME`, `CANVAS_ID` (keep it stable), `GATEWAY_PORT` and `GATEWAY_ALLOWED_ORIGIN`
 environment variables override its values.
 
+## Native first, less code
+
+Prefer what the Copilot CLI and the GitHub Copilot app already do over code of our own: it is faster
+and there is less to maintain. Before you build or extend anything:
+
+1. Check the native route first: the session RPC and SDK types the extension imports
+   (`src/host/`), the app's own tools (`session.rpc.tools.execute`, as the sessions list and
+   switching sessions already do), the app's icons, strings, shortcuts and behavior, and the CLI.
+2. Use it when it exists, and keep our code a thin adapter around it. Keep a fallback only when the
+   native route can be missing on an older Copilot.
+3. Build our own only when nothing native fits, and say why in the pull request or commit.
+4. Delete code that a native feature has made redundant, and don't add layers, options or helpers
+   for a case that doesn't exist yet. Fewer lines beat more flexibility.
+
+Native use never loosens the safety rules below: permission requests stay answered only by the user.
+
 ## UI: native Mantine first
 
 The renderer is Mantine 9. Compose its components; don't rebuild one from `div`s, raw elements and CSS.

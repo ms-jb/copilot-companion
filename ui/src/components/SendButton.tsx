@@ -6,8 +6,16 @@ import { createSendPress, queueHintAfter, queuesOnEnter, type QueueHintEvent } f
 import { useTouchSize } from "./touchSize";
 import styles from "./Composer.module.css";
 
-// Stop is neutral: it ends work rather than starting it.
+// Like the Copilot app's round button: Stop is a grey disc, Send an inverse (high contrast) one.
 const stopColors = () => ({
+  root: {
+    "--ai-bg": "color-mix(in srgb, var(--cc-text) 22%, var(--cc-surface))",
+    "--ai-hover": "color-mix(in srgb, var(--cc-text) 30%, var(--cc-surface))",
+    "--ai-color": "var(--cc-text)",
+  },
+});
+
+const sendColors = () => ({
   root: {
     "--ai-bg": "var(--cc-text)",
     "--ai-hover": "color-mix(in srgb, var(--cc-text) 85%, var(--cc-surface))",
@@ -104,11 +112,11 @@ export function SendButton({
       <ActionIcon
         ref={button}
         size={size}
-        radius="md"
+        radius="xl"
         ml="auto"
         variant={queueing ? "light" : "filled"}
         className={styles.send}
-        vars={showStop ? stopColors : undefined}
+        vars={showStop ? stopColors : queueing ? undefined : sendColors}
         loading={busy || stopping}
         loaderProps={{ size: 14 }}
         disabled={showStop ? disabled || stopping : !canSend}

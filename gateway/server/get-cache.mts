@@ -15,6 +15,8 @@ export interface CachedReply {
   headers: OutgoingHttpHeaders;
   body: Buffer;
   at: number;
+  /** The request's Accept-Encoding the provider answered for; the body may be compressed. */
+  acceptEncoding: string;
 }
 
 export const isGetCached = (path: string) => path in TTL_MS;
@@ -29,14 +31,25 @@ export function createGetCache(now: () => number = Date.now) {
   const entries = new Map<string, CachedReply>();
   const key = (generation: string, path: string) => `${generation}\n${path}`;
   return {
-    get(generation: string, path: string): CachedReply | undefined {
+    /** A kept reply answers only a request that asked for the same encodings it was made for. */
+    get(generation: string, path: string, acceptEncoding = ""): CachedReply | undefined {
       const entry = entries.get(key(generation, path));
-      return entry && now() - entry.at < (TTL_MS[path] ?? 0) ? entry : undefined;
+      return entry &&
+        entry.acceptEncoding === acceptEncoding &&
+        now() - entry.at < (TTL_MS[path] ?? 0)
+        ? entry
+        : undefined;
     },
-    set(generation: string, path: string, headers: OutgoingHttpHeaders, body: Buffer): void {
+    set(
+      generation: string,
+      path: string,
+      headers: OutgoingHttpHeaders,
+      body: Buffer,
+      acceptEncoding = "",
+    ): void {
       if (!isGetCached(path) || body.length > MAX_BODY_BYTES) return;
       for (const old of entries.keys()) if (!old.startsWith(`${generation}\n`)) entries.delete(old);
-      entries.set(key(generation, path), { headers, body, at: now() });
+      entries.set(key(generation, path), { headers, body, at: now(), acceptEncoding });
     },
     /** A write through the gateway changes what the provider would answer. */
     clear(path: string): void {

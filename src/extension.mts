@@ -21,6 +21,7 @@ import { createChatCanvas } from "./host/canvas.mts";
 import { markerTime, watchInstall } from "./host/install-watch.mts";
 import { startProvider } from "./host/provider.mts";
 import { createSessionsReader } from "./host/sessions/reader.mts";
+import { createSessionOpener } from "./host/sessions/open.mts";
 
 // Structured canvas error exported by the SDK; declared here because the shared ambient typings omit it.
 declare module "@github/copilot-sdk/extension" {
@@ -60,6 +61,7 @@ try {
 
 let bridge: SessionBridge | null = null;
 let getSessions: ReturnType<typeof createSessionsReader> | undefined;
+let openSession: ReturnType<typeof createSessionOpener> | undefined;
 let resolveBridge: (value: SessionBridge) => void = () => {};
 const bridgeReady = new Promise<SessionBridge>((resolve) => {
   resolveBridge = resolve;
@@ -83,7 +85,7 @@ const chat = createChatCanvas({
       sessionId: session?.sessionId ?? "",
       uiDir,
       log,
-      serverOptions: { getSessions },
+      serverOptions: { getSessions, openSession },
     });
   },
 });
@@ -109,6 +111,7 @@ getSessions = createSessionsReader({
         : "unknown";
   },
 });
+openSession = createSessionOpener({ session: joined, listSessions: getSessions });
 await Promise.race([
   bridge.ready,
   new Promise<void>((resolve) => setTimeout(resolve, 10000).unref()),

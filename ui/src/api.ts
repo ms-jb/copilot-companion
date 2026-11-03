@@ -8,6 +8,7 @@ export {
   sendMessage,
   requestReload,
   requestStop,
+  requestOpenSession,
 } from "./connection/session-actions";
 export type { SendOutcome, ReloadOutcome, StopOutcome } from "./connection/session-actions";
 export { respondToPrompt } from "./connection/prompt-actions";

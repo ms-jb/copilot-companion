@@ -116,6 +116,7 @@ export {
   type Identity,
   type PanelConfig,
   type ReloadPayload,
+  type OpenSessionPayload,
   type SendPayload,
   type SendMode,
   type SendResult,
@@ -125,6 +126,7 @@ export {
   validateBootstrap,
   validateIdentity,
   validateReloadPayload,
+  validateOpenSessionPayload,
   validateSendPayload,
   validateServerEvent,
 } from "./contract/protocol.mts";

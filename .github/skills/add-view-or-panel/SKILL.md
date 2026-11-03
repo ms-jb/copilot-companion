@@ -18,6 +18,10 @@ For external data, also use `add-data-endpoint`; for branding, use
   component in `ui/src/views/panels/` and add it to `asidePanels` in that registry.
 - Read `ui/src/views/types.ts`. Both component types take `ViewProps`, whose only
   property is `connection`. Read `ChatView` for an actual consumer.
+- Load every new view and panel lazily: `component: lazyView(() => import("./IssuesView"), "IssuesView")`
+  (`ui/src/views/lazy.ts`). Only Chat stays a normal import. The shell already wraps each pane in
+  Suspense and an error boundary, so give the component no loading wrapper of its own beyond
+  skeletons for its own data.
 - A `ViewDefinition` needs `id`, `title`, `icon` and `component`. Use a unique,
   URL-safe ID; navigation uses `#/<id>`. The icon accepts optional `size`.
 - An `AsidePanelDefinition` needs `id`, `title` and `component`, without an icon.

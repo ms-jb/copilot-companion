@@ -21,6 +21,7 @@ const posts = [
   [API.reload, {}],
   [API.stop, {}],
   [API.queue, { action: "remove", id: "queued-1" }],
+  [API.openSession, { targetId: "00000000-0000-4000-8000-000000000002" }],
 ] as const;
 
 beforeEach(async () => {
@@ -36,7 +37,8 @@ beforeEach(async () => {
     respond: vi.fn<Bridge["respond"]>(async () => ({ ok: true, status: "accepted" })),
     changeQueue: vi.fn<Bridge["changeQueue"]>(async () => "done"),
   };
-  effects = Object.values(actions);
+  const openSession = vi.fn(async (_targetId: string) => "opened" as const);
+  effects = [...Object.values(actions), openSession];
   getSessions = vi.fn<() => Promise<SessionsInfo>>(async () => ({
     sessionId: "session-1",
     source: "app",
@@ -59,6 +61,7 @@ beforeEach(async () => {
     generation: "generation",
     token: "capability",
     getSessions,
+    openSession,
   }).start();
 });
 afterEach(async () => {
@@ -186,17 +189,46 @@ it("guards session reads by method, Host, Origin and capability prefix", async (
 it("revalidates GET JSON with an ETag and answers 304, but never caches the bootstrap", async () => {
   const first = await fetch(server.url + API.sessions);
   const etag = first.headers.get("etag");
-  expect(etag).toMatch(/^"[\w-]+"$/);
+  expect(etag).toMatch(/^W\/"[\w-]+"$/);
   const again = await fetch(server.url + API.sessions, { headers: { "if-none-match": etag! } });
   expect(again.status).toBe(304);
   expect(await again.text()).toBe("");
   expect(again.headers.get("cache-control")).toBe("private, no-cache");
-  getSessions.mockResolvedValueOnce({ ...(await first.json()), sessionId: "changed" });
+  expect(again.headers.get("vary")).toBe("accept-encoding");
+  const body = (await first.json()) as SessionsInfo;
+  getSessions.mockResolvedValueOnce({ ...body, checkedAt: "2026-10-17T20:05:00.000Z" });
+  const refreshed = await fetch(server.url + API.sessions, { headers: { "if-none-match": etag! } });
+  expect(refreshed.status).toBe(304);
+  getSessions.mockResolvedValueOnce({ ...body, sessionId: "changed" });
   const changed = await fetch(server.url + API.sessions, { headers: { "if-none-match": etag! } });
   expect(changed.status).toBe(200);
   const bootstrap = await fetch(server.url + API.bootstrap);
   expect(bootstrap.headers.get("cache-control")).toContain("no-store");
   expect(bootstrap.headers.get("etag")).toBeNull();
+});
+
+it("compresses a large JSON read and never the bootstrap", async () => {
+  const skills = Array.from({ length: 80 }, (_, i) => ({
+    name: `skill-${i}`,
+    description: "Does a useful thing for the user. ".repeat(4),
+    hint: null,
+  }));
+  bridge.listSkills = async () => ({ available: true, skills });
+  const raw = (encoding: string) =>
+    fetch(server.url + API.skills, { headers: { "accept-encoding": encoding } });
+  const plain = await raw("identity");
+  const packed = await raw("br, gzip");
+  expect(plain.headers.get("content-encoding")).toBeNull();
+  expect(packed.headers.get("content-encoding")).toBe("br");
+  expect(Number(packed.headers.get("content-length"))).toBeLessThan(
+    Number(plain.headers.get("content-length")) / 3,
+  );
+  expect(packed.headers.get("etag")).toMatch(/^W\//);
+  expect((await raw("gzip")).headers.get("content-encoding")).toBe("gzip");
+  const bootstrap = await fetch(server.url + API.bootstrap, {
+    headers: { "accept-encoding": "br" },
+  });
+  expect(bootstrap.headers.get("content-encoding")).toBeNull();
 });
 
 it("does not return failed or malformed session payloads", async () => {

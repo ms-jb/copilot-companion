@@ -11,7 +11,7 @@ export interface DictationState {
   startedAt: number | null;
   /** Why the last attempt failed; cleared by the next start or a dismiss. */
   problem: string | null;
-  /** Words heard but not final yet, shown dimmed after the draft. */
+  /** Everything heard in this recording that is not in the draft yet, shown dimmed after it. */
   interim: string;
 }
 
@@ -164,7 +164,18 @@ export function togglesDictation(event: {
   );
 }
 
-/** The composer's text while dictating: the draft, then the interim words that are shown dimmed. */
+/**
+ * Everything heard in one recording that is not in the draft yet: final phrases, then the words
+ * still interim. A later phrase follows a full stop, as it did when phrases joined the draft live.
+ */
+export function composePending(heard: readonly string[], interim: string): string {
+  return [...heard, interim].reduce(
+    (text, phrase, index) => appendDictation(text, phrase, { sentenceBreak: index > 0 }),
+    "",
+  );
+}
+
+/** The composer's text while dictating: the draft, then the pending words that are shown dimmed. */
 export function withInterim(draft: string, interim: string): { shown: string; interim: string } {
   const shown = appendDictation(draft, interim);
   return { shown, interim: shown.slice(draft.length) };

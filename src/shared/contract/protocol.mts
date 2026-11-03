@@ -14,6 +14,7 @@ import {
   validateSnapshot,
   validateStatus,
 } from "./transcript.mts";
+import { APP_SESSION_ID } from "./sessions.mts";
 import {
   isPlainObject,
   makeError,
@@ -56,6 +57,12 @@ export interface Identity {
 
 export interface ReloadPayload {
   sessionId: string;
+}
+
+/** POST api/sessions/open: switch the Copilot app to another listed session. */
+export interface OpenSessionPayload {
+  sessionId: string;
+  targetId: string;
 }
 
 export type SendMode = "immediate" | "enqueue";
@@ -107,6 +114,7 @@ export const API = Object.freeze({
   controls: "api/controls",
   share: "api/share",
   sessions: "api/sessions",
+  openSession: "api/sessions/open",
   respond: "api/respond",
   reload: "api/reload",
   stop: "api/stop",
@@ -208,6 +216,24 @@ export function validateReloadPayload(body: unknown): ValidationResult<ReloadPay
     return makeError(ERROR_CODES.badRequest, "sessionId is missing or malformed.");
   }
   return { ok: true, value: { sessionId } };
+}
+
+/** Validates the body of POST api/sessions/open: { sessionId, targetId }. */
+export function validateOpenSessionPayload(body: unknown): ValidationResult<OpenSessionPayload> {
+  if (
+    !isPlainObject(body) ||
+    Object.keys(body).some((key) => key !== "sessionId" && key !== "targetId")
+  ) {
+    return makeError(ERROR_CODES.badRequest, "Body must be { sessionId, targetId }.");
+  }
+  const { sessionId, targetId } = body;
+  if (typeof sessionId !== "string" || !SESSION_ID_PATTERN.test(sessionId)) {
+    return makeError(ERROR_CODES.badRequest, "sessionId is missing or malformed.");
+  }
+  if (typeof targetId !== "string" || !APP_SESSION_ID.test(targetId)) {
+    return makeError(ERROR_CODES.badRequest, "targetId is missing or malformed.");
+  }
+  return { ok: true, value: { sessionId, targetId } };
 }
 
 /** Validates a parsed SSE payload for the named event. */

@@ -1,4 +1,6 @@
 import { Badge, Button, Skeleton, Text, Tooltip } from "@mantine/core";
+import type { MouseEvent } from "react";
+import { requestOpenSession } from "../../api";
 import type { Connection } from "../../useConnection";
 import { nativeSessionPanel, relativeSessionTime, sessionLink, stateLabels } from "./model";
 import { useSessions } from "./useSessions";
@@ -37,6 +39,16 @@ export function SessionsSection({ connection }: { connection: Connection }) {
       <ul className={classes.list}>
         {data?.sessions.map((row) => {
           const href = !stale ? sessionLink(row, nativePanel) : undefined;
+          const open = (event: MouseEvent<HTMLAnchorElement>) => {
+            const { context } = connection;
+            if (!href || !context || event.button !== 0) return;
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            // Switch through the app directly; the link (through the OS) is the fallback.
+            event.preventDefault();
+            void requestOpenSession(context, row.id).then((opened) => {
+              if (!opened) window.open(href, "_blank", "noopener,noreferrer");
+            });
+          };
           const label = stale ? "Activity unknown" : stateLabels[row.state];
           const content = (
             <>
@@ -75,7 +87,13 @@ export function SessionsSection({ connection }: { connection: Connection }) {
                 events={{ hover: true, focus: true, touch: true }}
               >
                 {href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer" className={classes.row}>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={classes.row}
+                    onClick={open}
+                  >
                     {content}
                   </a>
                 ) : (

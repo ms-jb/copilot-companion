@@ -206,8 +206,8 @@ export function ChatView({ connection }: ViewProps) {
           onStop={onStop}
           stopping={stopping}
           attachments={attachments}
-          onDictation={(text, options) => {
-            setDraft((current) => appendDictation(current, text, options));
+          onDictation={(text) => {
+            setDraft((current) => appendDictation(current, text));
             input.current?.focus();
           }}
         />

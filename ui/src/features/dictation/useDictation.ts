@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { browserRecognizer, startRecognition, type Recognition } from "./browserRecognition";
+import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { browserRecognizer } from "./browserRecognition";
 import { dictationReducer, IDLE_DICTATION, type DictationState } from "./model";
 import { watchPageExit } from "./page-exit";
+import { createDictationSession, type DictationSession } from "./session";
 
 const MAX_DURATION_MS = 5 * 60_000;
 
@@ -10,124 +11,91 @@ export interface Dictation {
   engine: "browser" | null;
   /** This browser has no speech recognition: the microphone is shown but cannot start. */
   unsupported: boolean;
-  elapsedMs: number;
+  /** Starts listening; while listening it confirms, like the check. */
   toggle: () => void;
+  /** Ends listening and adds everything heard to the draft. */
+  confirm: () => void;
+  /** Ends listening and throws away everything heard that isn't in the draft yet. */
+  cancel: () => void;
   dismiss: () => void;
+  /** Ends listening and returns what was heard, for a message being sent. */
   finishForSend: () => string;
+  /** The reader edited the dimmed words: they are the draft's now. */
   absorbInterim: () => void;
 }
 
-/** Browser-managed speech only: no recordings, host requests, keys or automatic sends. */
+/**
+ * Browser-managed speech only: no recordings, host requests, keys or automatic sends. Words heard
+ * wait in `state.interim` (shown dimmed after the draft) and reach the draft only when the reader
+ * confirms, sends, or listening ends on its own; cancelling drops them. The work is in
+ * `createDictationSession`.
+ */
 export function useDictation({
   onText,
   enabled,
 }: {
-  /** `sentenceBreak` is set from the second phrase of a recording on: it follows a full stop. */
-  onText: (text: string, options?: { sentenceBreak?: boolean }) => void;
+  /** Receives everything heard in one recording once it is confirmed. */
+  onText: (text: string) => void;
   enabled: boolean;
 }): Dictation {
   const [state, dispatch] = useReducer(dictationReducer, IDLE_DICTATION);
-  const [now, setNow] = useState(Date.now);
   const Make = useMemo(browserRecognizer, []);
-  const capture = useRef<Recognition | null>(null);
-  const skipSegment = useRef(false);
-  const committed = useRef(0);
-  const mounted = useRef(true);
+  const session = useRef<DictationSession | null>(null);
   const latest = useRef(onText);
   latest.current = onText;
 
-  const commit = useCallback((text: string) => {
-    latest.current(text, { sentenceBreak: committed.current > 0 });
-    committed.current += 1;
-  }, []);
-  const finishForSend = useCallback(() => {
-    const current = capture.current;
-    capture.current = null;
-    const words = current?.take() ?? "";
-    dispatch({ type: "ended" });
-    return skipSegment.current ? "" : words;
-  }, []);
-  const finish = useCallback(() => {
-    const words = finishForSend();
-    if (words) commit(words);
-  }, [finishForSend, commit]);
-
-  const toggle = () => {
-    if (capture.current) return finish();
-    if (!enabled || !Make) return;
-    skipSegment.current = false;
-    committed.current = 0;
-    dispatch({ type: "start", engine: "browser" });
-    // startRecognition may fail synchronously, before it returns a handle.
-    let ended = false;
-    const opened = startRecognition({
+  useEffect(() => {
+    if (!Make) return;
+    const opened = createDictationSession({
       Make,
       language: navigator.language || "en-US",
-      events: {
-        live: () => {
-          if (mounted.current) dispatch({ type: "live", at: Date.now() });
-        },
-        interim: (text) => {
-          if (mounted.current && !skipSegment.current) dispatch({ type: "interim", text });
-        },
-        committed: (text) => {
-          if (skipSegment.current) {
-            skipSegment.current = false;
-            committed.current += 1;
-          } else if (mounted.current) commit(text);
-        },
-        ended: (problem) => {
-          ended = true;
-          capture.current = null;
-          if (mounted.current) dispatch({ type: "failed", problem });
-        },
-      },
+      dispatch,
+      onText: (text) => latest.current(text),
     });
-    if (!ended) capture.current = opened;
+    session.current = opened;
+    return () => {
+      opened.dispose();
+      session.current = null;
+    };
+  }, [Make]);
+
+  const confirm = useCallback(() => session.current?.confirm(), []);
+  const cancel = useCallback(() => session.current?.cancel(), []);
+  const toggle = () => {
+    if (session.current?.capturing()) return confirm();
+    if (enabled) session.current?.start();
   };
 
   const active = state.phase !== "idle";
   useEffect(() => {
-    if (!enabled && capture.current) finish();
-  }, [enabled, finish]);
+    if (!enabled && session.current?.capturing()) confirm();
+  }, [enabled, confirm]);
   useEffect(() => {
     if (!active) return;
-    const timeout = setTimeout(finish, MAX_DURATION_MS);
-    const tick = setInterval(() => setNow(Date.now()), 500);
+    const timeout = setTimeout(confirm, MAX_DURATION_MS);
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
       event.preventDefault();
-      finish();
+      confirm();
     };
     window.addEventListener("keydown", onKey, true);
-    const unwatch = watchPageExit({ document, window }, finish);
+    const unwatch = watchPageExit({ document, window }, confirm);
     return () => {
       clearTimeout(timeout);
-      clearInterval(tick);
       window.removeEventListener("keydown", onKey, true);
       unwatch();
     };
-  }, [active, finish]);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      capture.current?.cancel();
-      capture.current = null;
-    };
-  }, []);
+  }, [active, confirm]);
 
   return {
     state,
     engine: Make ? "browser" : null,
     unsupported: !Make,
-    elapsedMs: state.startedAt === null ? 0 : Math.max(0, now - state.startedAt),
     toggle,
+    confirm,
+    cancel,
     dismiss: () => dispatch({ type: "dismiss" }),
-    finishForSend,
-    absorbInterim: () => {
-      skipSegment.current = true;
-      dispatch({ type: "interim", text: "" });
-    },
+    finishForSend: () => session.current?.finishForSend() ?? "",
+    absorbInterim: () => session.current?.absorb(),
   };
 }

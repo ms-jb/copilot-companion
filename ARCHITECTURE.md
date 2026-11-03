@@ -57,6 +57,8 @@ outside `src/` in host code.
 
 ## Modules
 
+- **Native before new.** Reuse the Copilot CLI and app features first (see "Native first, less
+  code" in [AGENTS.md](AGENTS.md)); our code is a thin adapter, not a copy.
 - **Small, deep modules.** A module hides real work behind a small interface: one factory, a few
   types. `createPromptService`, `createControlsService` and `createSessionBridge` are the model.
 - **Split by responsibility, not by line count.** Split a file when it mixes jobs (parsing, state,
@@ -112,14 +114,29 @@ hit.
 - **Static files** (`src/host/http/assets.mts`): hashed chunks are `public, max-age=31536000,
   immutable`; `index.html`, icons and the manifest are `no-cache` with an ETag (304 on a match).
   Text files over 1 KB go out brotli or gzip, compressed once per file version
-  (`compression.mts`). API JSON is never compressed: `api/bootstrap` carries the CSRF token next to
+  (`compression.mts`). `api/bootstrap` is never compressed: it carries the CSRF token next to
   transcript text.
-- **JSON reads** that are safe to reuse (`sendReadJson`): `private, no-cache` plus an ETag, and the
-  page fetches with `cache: "no-cache"` so an unchanged answer is a 304. Bootstrap, writes and
-  anything sensitive stay `no-store`.
+- **Chunks**: the build splits React and Mantine into their own hashed chunks (`vite.config.ts`
+  `codeSplitting`), so an app-only change keeps the browser's immutable copy of both. Views and
+  panels other than Chat load on demand with `lazyView` (`ui/src/views/lazy.ts`); every pane has its
+  own Suspense and error boundary (`layout/PaneBoundary.tsx`), so a slow or failed view never hides
+  Chat.
+- **JSON reads** that are safe to reuse (`sendReadJson`): `private, no-cache` plus an ETag, brotli or
+  gzip from 1 KB (`vary: accept-encoding`), and the page fetches with `cache: "no-cache"` so an
+  unchanged answer is a 304. `volatileKeys` (for example `checkedAt`) stay out of the ETag so a
+  refresh timestamp alone doesn't defeat revalidation. Bootstrap, writes and anything sensitive stay
+  `no-store`.
+- **Slow host reads** (`src/host/read-cache.mts`): `createReadCache` shares one read between
+  requests, answers from memory while fresh, serves the stale value at once and refreshes in the
+  background up to `maxStaleMs`, keeps the old value (retrying after a back-off) when a refresh
+  fails, and takes a newer value through `set`. `api/sessions` uses it (60 s fresh, 5 min stale) and
+  asks the app for its ~1 s session list at most every 2 minutes, reusing the last list between
+  asks; the page polls once a minute. A new reader that shells out (for example
+  `gh`) should use it too.
 - **Gateway** (`gateway/server/proxy.mts`): forwards `accept-encoding` and `if-none-match`, keeps the
   provider's caching headers for the page, assets and revalidating JSON reads, and answers repeat
-  `api/skills` reads from a 15-second in-memory copy (`get-cache.mts`, per provider run).
+  `api/skills` reads from a 15-second in-memory copy (`get-cache.mts`, per provider run and per
+  Accept-Encoding, matching ETags weakly).
 - **Phone app shell** (`gateway/sw.js`): the worker precaches the page and the files it links;
   the page is network first, hashed chunks cache first, other static files stale while
   revalidate. API calls and the event stream are never cached; a gateway restart plus one reopen
@@ -140,16 +157,27 @@ AGENTS.md ("Phone notifications and unread").
 
 ## Chat input and transcript
 
-The composer uses native Mantine controls, a width-aware toolbar, attachments, a slash-skill
-picker and browser speech recognition when supported. Keys: Enter sends, Ctrl/Cmd/Alt+Enter
-queues, Shift+Enter adds a line, Alt+M cycles the session mode and Ctrl+Space (or the microphone)
-starts and stops dictation; Escape also stops it. The page's own recognizer (`SpeechRecognition`)
-does the listening: words not yet final show dimmed after the draft, final phrases join the draft
-(a later phrase of one recording after a full stop), the recognizer restarts itself after a pause
-and the microphone is released when the page hides. Dictation only fills the draft; it never sends
-automatically. Recognition uses the browser's speech service and may require network access; where
-the browser has none, the microphone is shown disabled. There are no host audio endpoints, API
-keys or paid speech integrations, and the template must stay free of them.
+The composer is laid out like the Copilot app's: a "+" menu (attach files, use a skill), the mode
+and the "Model · Effort" as plain text, then the context ring, the microphone and a round
+Send/Stop button (`ui/src/components/Composer.tsx`; on a narrow composer the model becomes an icon).
+It uses native Mantine controls, attachments, a slash-skill picker and browser speech recognition
+when supported. Keys (`composerShortcuts.ts`): Enter sends, Ctrl/Cmd/Alt+Enter queues, Shift+Enter
+adds a line, Alt+M cycles the session mode and Ctrl+Space (or the microphone) starts dictation and,
+while listening, confirms it; Escape confirms it too. Shift+Tab is left to the browser's focus
+order on purpose.
+
+Dictation (`features/dictation/`) uses only the page's own recognizer (`SpeechRecognition`). While
+listening the toolbar becomes a recording bar: a dotted level meter, X to cancel and discard
+everything heard, and a check to add it to the draft, with the Send/Stop button beside them. Words
+heard (final and not yet final) wait in the recognizer session (`session.ts`) and show dimmed after
+the draft; they reach the draft only on the check, Ctrl+Space, Escape, a page hide, Send, or when
+the recognizer ends or fails by itself, so cancelling is always clean. Later phrases follow a full
+stop; the recognizer restarts itself after a pause. The meter reads the microphone's level through
+a local analyser (desktop browsers only, never recorded or sent; phones show a pulse for each burst
+of words instead, because iOS lets only one capture use the microphone). Dictation never sends
+automatically. Recognition uses the browser's speech service and may require network access;
+where the browser has none, the microphone is shown disabled. There are no host audio endpoints,
+API keys or paid speech integrations, and the template must stay free of them.
 
 `GET api/skills` reads the current session's bounded skill catalog. Skill expansion happens only
 after an explicit send, through that session's command RPC. `GET api/context` reads measured
@@ -163,8 +191,13 @@ The phone gateway forwards `GET api/skills`, `GET api/context` and `POST api/que
 live provider run like every other write), so the skill picker, context meter and queue editing
 work on the phone too.
 
-Activity summaries are bounded and redacted on the host. Reasoning remains expandable; tools
-are shown for the running turn. Streaming SSE appends are batched in sequence per animation frame.
+Activity summaries are bounded and redacted on the host. Each turn's thinking and tool calls are
+folded into one "Working · 1m 42s" group right after the user's message (`working.ts`,
+`WorkingGroup.tsx`): open while the turn runs, then "Worked for 1m 42s" and closed, one line per
+step with an icon, and the reply stays outside it. The running time counts from the host's times
+plus this page's own clock, so a phone with a different clock still reads right. The host keeps
+tool calls for the latest turn and ten thinking blocks overall, so older turns show their thinking
+only. Streaming SSE appends are batched in sequence per animation frame.
 Long transcripts are virtualized; browser find only covers mounted rows above 80 rows.
 Markdown uses `markdown-to-jsx` with raw HTML disabled, safe link validation and no remote images.
 Fenced code is highlighted lazily with `highlight.js` and has a clipboard action.

@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 import type { ActivityItem, TranscriptEntry } from "../shared";
-import { ActivityGroup } from "./ActivityRows";
+import { WorkingGroup } from "./WorkingGroup";
 import { ArrowDownIcon } from "./ChatIcons";
 import type { RunPosition } from "./grouping";
 import { AssistantMessage, Avatar, ErrorMessage, UserMessage } from "./Message";
@@ -26,9 +26,9 @@ export type { PendingMessage } from "./transcriptRows";
 interface TranscriptProps {
   entries: TranscriptEntry[];
   pending: PendingMessage[];
-  /** Thinking blocks and the current turn's tool calls, oldest first. */
+  /** Thinking blocks and the latest turn's tool calls, oldest first; folded into Working groups. */
   activity?: ActivityItem[];
-  /** A turn is running: its tool calls are shown too. */
+  /** A turn is running: its Working group is open and counts up. */
   live?: boolean;
   /** Assistant text is still arriving now; stale streaming markers should not blink. */
   streaming?: boolean;
@@ -123,10 +123,14 @@ function RowContent({
   row,
   assistantName,
   streaming,
+  open,
+  onToggleGroup,
 }: {
   row: TranscriptRow;
   assistantName: string;
   streaming: boolean;
+  open: boolean | undefined;
+  onToggleGroup: (key: string, open: boolean) => void;
 }) {
   switch (row.kind) {
     case "entry":
@@ -158,7 +162,13 @@ function RowContent({
       );
     }
     case "activity":
-      return <ActivityGroup items={row.items} />;
+      return (
+        <WorkingGroup
+          turn={row.turn}
+          open={open}
+          onToggle={(next) => onToggleGroup(row.key, next)}
+        />
+      );
   }
 }
 
@@ -168,10 +178,14 @@ const RowView = memo(
     row,
     assistantName,
     streaming,
+    open,
+    onToggleGroup,
   }: {
     row: TranscriptRow;
     assistantName: string;
     streaming: boolean;
+    open: boolean | undefined;
+    onToggleGroup: (key: string, open: boolean) => void;
   }) {
     const date = row.separator ? toDate(row.separator) : null;
     return (
@@ -185,12 +199,22 @@ const RowView = memo(
             classNames={{ root: styles.unread, label: styles.unreadLabel }}
           />
         )}
-        <RowContent row={row} assistantName={assistantName} streaming={streaming} />
+        <RowContent
+          row={row}
+          assistantName={assistantName}
+          streaming={streaming}
+          open={open}
+          onToggleGroup={onToggleGroup}
+        />
       </>
     );
   },
   (a, b) =>
-    a.assistantName === b.assistantName && a.streaming === b.streaming && sameRow(a.row, b.row),
+    a.assistantName === b.assistantName &&
+    a.streaming === b.streaming &&
+    a.open === b.open &&
+    a.onToggleGroup === b.onToggleGroup &&
+    sameRow(a.row, b.row),
 );
 
 // Longer conversations render only the rows near the viewport (plus overscan). Shorter ones stay
@@ -204,11 +228,16 @@ function VirtualRows({
   assistantName,
   streaming,
   revealKey,
+  groupOpen,
+  onToggleGroup,
 }: {
   rows: TranscriptRow[];
   scroller: RefObject<HTMLDivElement | null>;
   assistantName: string;
   streaming: boolean;
+  /** The reader's choice for each Working group, kept here because virtual rows unmount. */
+  groupOpen: Readonly<Record<string, boolean>>;
+  onToggleGroup: (key: string, open: boolean) => void;
   /** A row to scroll to the top when it is set: rows off screen aren't in the page to scroll to. */
   revealKey: string | null;
 }) {
@@ -237,7 +266,13 @@ function VirtualRows({
           className={styles.virtualRow}
           style={{ transform: `translateY(${item.start}px)` }}
         >
-          <RowView row={rows[item.index]!} assistantName={assistantName} streaming={streaming} />
+          <RowView
+            row={rows[item.index]!}
+            assistantName={assistantName}
+            streaming={streaming}
+            open={groupOpen[rows[item.index]!.key]}
+            onToggleGroup={onToggleGroup}
+          />
         </div>
       ))}
     </div>
@@ -260,6 +295,11 @@ export function Transcript({
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const [showJump, setShowJump] = useState(false);
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({});
+  const toggleGroup = useCallback(
+    (key: string, open: boolean) => setGroupOpen((current) => ({ ...current, [key]: open })),
+    [],
+  );
 
   const scrollToBottom = useCallback(() => {
     const element = scroller.current;
@@ -388,6 +428,8 @@ export function Transcript({
               assistantName={assistantName}
               streaming={streaming}
               revealKey={revealKey}
+              groupOpen={groupOpen}
+              onToggleGroup={toggleGroup}
             />
           ) : (
             rows.map((row) => (
@@ -396,6 +438,8 @@ export function Transcript({
                 row={row}
                 assistantName={assistantName}
                 streaming={streaming}
+                open={groupOpen[row.key]}
+                onToggleGroup={toggleGroup}
               />
             ))
           )}

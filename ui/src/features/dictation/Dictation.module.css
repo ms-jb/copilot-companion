@@ -1,37 +1,55 @@
-/* ActionIcon draws the button; this adds the recording pulse. */
-.mic {
-  position: relative;
+/* The toolbar while listening: a dotted meter that grows with the voice, then X and the check. */
+.bar {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-end;
 }
 
-.mic[data-state="recording"]::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: 0 0 0 0 var(--cc-danger);
-  animation: pulse 1.6s var(--cc-ease) infinite;
-  pointer-events: none;
-}
-
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--cc-danger) 45%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 8px transparent;
-  }
-}
-
-.elapsed {
-  display: inline-flex;
-  flex: none;
+.meter {
+  display: flex;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  height: 20px;
+  margin-inline-end: var(--cc-space-3);
+  overflow: hidden;
+}
+
+.dot {
+  --level: 0;
+  flex: none;
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--cc-text-muted);
+  opacity: calc(0.45 + var(--level) * 0.55);
+  transform: scaleY(calc(0.17 + var(--level) * 0.83));
+  transition: transform 80ms linear;
+}
+
+/* Until the microphone is live the dots stay a quiet dotted line. */
+.meter:not([data-listening]) .dot {
+  transform: scaleY(0.17);
+  opacity: 0.45;
+}
+
+/* Grey disc like the Send and Stop button beside it. */
+.confirm {
+  --ai-bg: color-mix(in srgb, var(--cc-text) 22%, var(--cc-surface));
+  --ai-hover: color-mix(in srgb, var(--cc-text) 30%, var(--cc-surface));
+  --ai-color: var(--cc-text);
+}
+
+@media (max-width: 400px) {
+  .meter {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mic[data-state="recording"]::before {
-    animation: none;
+  .dot {
+    transition: none;
   }
 }

@@ -82,9 +82,7 @@ export function SessionControls({
           leftSection={
             requested && !("mode" in requested) ? (
               <Loader size={14} color="currentColor" />
-            ) : (
-              <SlidersIcon size={16} />
-            )
+            ) : undefined
           }
           aria-label={`Session settings: ${summary}`}
           aria-haspopup="dialog"

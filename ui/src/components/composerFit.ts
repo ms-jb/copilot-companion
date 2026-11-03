@@ -1,9 +1,10 @@
 /**
  * How much of the toolbar the composer shows inline, decided by the composer's own width (the chat
- * rail is resizable and the chat is also a full-width screen on a phone), never the viewport:
- * - `wide`: attach, mic, skills and the mode, model and effort pickers.
- * - `medium`: one "Model · Effort" control that opens all the settings.
- * - `narrow`: the settings are an icon, and attach and skills fold into a "+" menu.
+ * rail is resizable and the chat is also a full-width screen on a phone), never the viewport.
+ * The "+" menu, the mode and the right-hand buttons show at every width:
+ * - `wide`: the model, the effort and the context window as text.
+ * - `medium`: the model and the effort as text.
+ * - `narrow`: the settings are an icon, so the mode and the buttons beside it still fit.
  */
 export type ComposerFit = "wide" | "medium" | "narrow";
 

@@ -65,7 +65,30 @@ export default defineConfig({
       closeBundle: () => syncExtension(root),
     },
   ],
-  build: { outDir: "../extension/ui", emptyOutDir: true },
+  build: {
+    outDir: "../extension/ui",
+    emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        // Libraries change rarely and app code often: separate chunks let an app-only rebuild
+        // keep the browser's immutable copy of React and Mantine.
+        codeSplitting: {
+          groups: [
+            {
+              name: "react",
+              test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "mantine",
+              test: /node_modules[\\/](?:@mantine|@floating-ui)[\\/]/,
+              priority: 20,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: { root, include: ["tests/**/*.test.ts"] },
   fmt: { ignorePatterns: [...ignore, "package-lock.json"] },
   lint: {

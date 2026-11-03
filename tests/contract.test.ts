@@ -72,6 +72,7 @@ it("keeps the public contract exports stable without exposing domain helpers", (
     "validateControlsPayload",
     "validateEntry",
     "validateIdentity",
+    "validateOpenSessionPayload",
     "validatePrompt",
     "validatePrompts",
     "validatePushSettingsPayload",

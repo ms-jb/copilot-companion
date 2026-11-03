@@ -61,8 +61,9 @@ The canvas needs the Copilot app, so the button above is the smoother path.
 - Permission requests, questions and plan approvals answered right in the canvas.
 - Notifications on your phone for replies, questions and errors, an unread count on the chat and
   the app icon, and quiet hours.
-- Dictation from the microphone button or Ctrl+Space, using your browser's own speech recognition
-  (no account or key).
+- A composer like the Copilot app's, with dictation (microphone or Ctrl+Space; check to keep, X to
+  discard) using your browser's own speech recognition (no account or key), and each turn's
+  thinking and tool calls folded into one "Working" group.
 - Your own panels on the right, starting with a few ideas you can tap.
 - Your recent sessions in the left rail, so you can jump back into one.
 

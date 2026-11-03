@@ -67,7 +67,7 @@ declare module "@github/copilot-sdk/extension" {
     tools?: {
       execute?: (request: {
         name: string;
-        arguments: Record<string, never>;
+        arguments: Record<string, string>;
         toolCallId: string;
       }) => Promise<unknown>;
     };

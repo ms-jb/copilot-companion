@@ -51,7 +51,7 @@ export function useSessions(connection: Connection) {
       else focus();
     };
     focus();
-    const interval = setInterval(focus, 30_000);
+    const interval = setInterval(focus, 60_000);
     window.addEventListener("focus", focus);
     document.addEventListener("visibilitychange", visibility);
     return () => {

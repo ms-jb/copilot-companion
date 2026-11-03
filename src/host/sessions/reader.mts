@@ -12,6 +12,7 @@ import {
   type SessionSummary,
 } from "../../shared/contract/sessions.mts";
 import { isPlainObject } from "../../shared/contract/validation.mts";
+import { createReadCache } from "../read-cache.mts";
 import { readLocalSessionMetadata, type LocalSessionMetadata } from "./metadata.mts";
 
 export interface SessionsSource {
@@ -184,6 +185,7 @@ export function createSessionsReader({
   now = Date.now,
   timeoutMs = 60_000,
   waitMs = 3000,
+  appRefreshMs = 120_000,
 }: {
   session?: SessionsSource;
   sessionId: string;
@@ -193,13 +195,15 @@ export function createSessionsReader({
   timeoutMs?: number;
   /** How long one request waits for the app's list before answering with local rows. */
   waitMs?: number;
+  /** The least time between two reads of the app's list. */
+  appRefreshMs?: number;
 }): () => Promise<SessionsInfo> {
-  let cached: SessionsInfo | undefined;
-  let readAt = 0;
-  let pending: Promise<SessionsInfo> | undefined;
   let appDisabled = false;
   let appRead: Promise<void> | undefined;
+  let appReadAt = -Infinity;
   let lastApp: unknown = null;
+  let lastLocal: LocalSessionMetadata[] | null = null;
+  let reading = false;
 
   async function readApp(): Promise<unknown> {
     const tools = session?.rpc?.tools;
@@ -239,21 +243,7 @@ export function createSessionsReader({
     }
   }
 
-  async function read(): Promise<SessionsInfo> {
-    // The app's list can take many seconds; until the first one arrives, show local rows.
-    appRead ??= readApp().then((value) => {
-      if (value !== null) {
-        lastApp = value;
-        readAt = 0; // The next poll shows the app's list instead of cached local rows.
-      }
-      appRead = undefined;
-    });
-    let waited: ReturnType<typeof setTimeout> | undefined;
-    const [, local] = await Promise.all([
-      Promise.race([appRead, new Promise((resolve) => (waited = setTimeout(resolve, waitMs)))]),
-      readMetadata().catch(() => null),
-    ]);
-    clearTimeout(waited);
+  function compose(local: LocalSessionMetadata[] | null): SessionsInfo {
     const appRows = fromApp(lastApp, local ?? [], sessionId);
     const checkedAt = new Date(now()).toISOString();
     if (appRows !== null)
@@ -277,17 +267,38 @@ export function createSessionsReader({
     return { sessionId, source: "local", checkedAt, sessions: newest(rows) };
   }
 
-  return () => {
-    if (cached && now() - readAt < 25_000) return Promise.resolve(cached);
-    pending ??= read()
-      .then((value) => {
-        cached = value;
-        readAt = now();
-        return value;
-      })
-      .finally(() => {
-        pending = undefined;
+  async function read(): Promise<SessionsInfo> {
+    reading = true;
+    // The app's list takes about a second, so ask for it rarely and reuse the last one between
+    // asks. Until the first one arrives, show local rows.
+    if (!appRead && now() - appReadAt >= appRefreshMs) {
+      appReadAt = now();
+      appRead = readApp().then((value) => {
+        if (value !== null) {
+          lastApp = value;
+          // Show the app's list now instead of waiting for the next refresh. A read still in
+          // progress composes it itself.
+          if (!reading && lastLocal !== null) cache.set(compose(lastLocal));
+        }
+        appRead = undefined;
       });
-    return pending;
-  };
+    }
+    let waited: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const [, local] = await Promise.all([
+        Promise.race([appRead, new Promise((resolve) => (waited = setTimeout(resolve, waitMs)))]),
+        readMetadata().catch(() => null),
+      ]);
+      lastLocal = local;
+      return compose(local);
+    } finally {
+      clearTimeout(waited);
+      reading = false;
+    }
+  }
+
+  // Answered from memory and refreshed in the background once a minute is old (no request waits
+  // for the slow reads after the first).
+  const cache = createReadCache({ read, ttlMs: 60_000, maxStaleMs: 300_000, now });
+  return () => cache.get();
 }

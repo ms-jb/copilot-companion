@@ -1,8 +1,7 @@
-/* A run of thinking and tool calls, on the same left edge as the message body. */
-.group {
+/* A turn's steps: one line each, muted, with the icon column on the left. */
+.list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   min-width: 0;
 }
 
@@ -10,8 +9,7 @@
   min-width: 0;
 }
 
-.toggle {
-  position: relative;
+.row {
   display: flex;
   align-items: center;
   gap: var(--cc-space-2);
@@ -21,68 +19,38 @@
   padding: 2px var(--cc-space-2) 2px 0;
   border-radius: var(--cc-radius-sm);
   color: var(--cc-text-muted);
+  font-size: var(--cc-text-md);
   text-align: start;
 }
 
-.toggle:not([data-static]):hover {
+.row:not([data-static]):hover {
   background: var(--cc-surface-sunken);
 }
 
-.toggle:focus-visible {
+.row:focus-visible {
   outline: 2px solid var(--cc-focus);
   outline-offset: -2px;
 }
 
-.chevron,
-.chevronSpace {
-  display: inline-flex;
-  flex: none;
-  width: 12px;
-  color: var(--cc-text-faint);
-}
-
-.chevron {
-  transition: transform var(--cc-duration) var(--cc-ease);
-}
-
-.toggle[aria-expanded="true"] .chevron {
-  transform: rotate(90deg);
-}
-
-.status {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  color: var(--cc-accent);
-}
-
-.status[data-state="succeeded"] {
-  color: var(--cc-success);
-}
-
-.status[data-state="failed"] {
-  color: var(--cc-danger);
-}
-
-.label {
-  flex: none;
-}
-
-.name {
-  flex: none;
-  max-width: 45%;
-  overflow: hidden;
-  font-family: var(--cc-font-mono);
-  color: var(--cc-text);
-  text-overflow: ellipsis;
+.text {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: inherit;
   white-space: nowrap;
+}
+
+.text[data-muted] {
+  color: var(--cc-text-muted);
 }
 
 .detail {
   flex: 1;
   min-width: 0;
+  color: var(--cc-text-faint);
+}
+
+.badge {
+  flex: none;
 }
 
 .meta {
@@ -90,13 +58,9 @@
   margin-inline-start: auto;
 }
 
-.detail + .meta {
-  margin-inline-start: 0;
-}
-
 .panel {
   min-width: 0;
-  padding: var(--cc-space-1) var(--cc-space-2) var(--cc-space-2) 24px;
+  padding: var(--cc-space-1) var(--cc-space-2) var(--cc-space-2) 26px;
 }
 
 .code {
@@ -114,20 +78,14 @@
   font-size: var(--cc-text-sm);
 }
 
-@media (pointer: coarse) {
-  .toggle {
-    min-height: 44px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chevron {
-    transition: none;
-  }
-}
-
 /* Thinking reads quieter than a reply. */
 .thoughtText > * {
   font-size: var(--cc-text-sm);
   color: var(--cc-text-muted);
+}
+
+@media (pointer: coarse) {
+  .row {
+    min-height: 44px;
+  }
 }

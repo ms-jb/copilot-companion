@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute } from "node:path";
 import { APP_SESSION_ID, isSessionTime, MAX_SESSIONS, } from "../../shared/contract/sessions.mjs";
 import { isPlainObject } from "../../shared/contract/validation.mjs";
+import { createReadCache } from "../read-cache.mjs";
 import { readLocalSessionMetadata } from "./metadata.mjs";
 const text = (value, max) => typeof value === "string"
     ? value
@@ -143,13 +144,13 @@ function newest(rows, ordered = false) {
  * exposed by joinSession. A large result is read from the runtime's saved file only when that file
  * passes readSavedOutput's checks.
  */
-export function createSessionsReader({ session, sessionId, currentState, readMetadata = () => readLocalSessionMetadata(undefined, sessionId), now = Date.now, timeoutMs = 60_000, waitMs = 3000, }) {
-    let cached;
-    let readAt = 0;
-    let pending;
+export function createSessionsReader({ session, sessionId, currentState, readMetadata = () => readLocalSessionMetadata(undefined, sessionId), now = Date.now, timeoutMs = 60_000, waitMs = 3000, appRefreshMs = 120_000, }) {
     let appDisabled = false;
     let appRead;
+    let appReadAt = -Infinity;
     let lastApp = null;
+    let lastLocal = null;
+    let reading = false;
     async function readApp() {
         const tools = session?.rpc?.tools;
         if (!session || !tools?.execute || appDisabled)
@@ -190,21 +191,7 @@ export function createSessionsReader({ session, sessionId, currentState, readMet
             off();
         }
     }
-    async function read() {
-        // The app's list can take many seconds; until the first one arrives, show local rows.
-        appRead ??= readApp().then((value) => {
-            if (value !== null) {
-                lastApp = value;
-                readAt = 0; // The next poll shows the app's list instead of cached local rows.
-            }
-            appRead = undefined;
-        });
-        let waited;
-        const [, local] = await Promise.all([
-            Promise.race([appRead, new Promise((resolve) => (waited = setTimeout(resolve, waitMs)))]),
-            readMetadata().catch(() => null),
-        ]);
-        clearTimeout(waited);
+    function compose(local) {
         const appRows = fromApp(lastApp, local ?? [], sessionId);
         const checkedAt = new Date(now()).toISOString();
         if (appRows !== null)
@@ -227,18 +214,39 @@ export function createSessionsReader({ session, sessionId, currentState, readMet
         });
         return { sessionId, source: "local", checkedAt, sessions: newest(rows) };
     }
-    return () => {
-        if (cached && now() - readAt < 25_000)
-            return Promise.resolve(cached);
-        pending ??= read()
-            .then((value) => {
-            cached = value;
-            readAt = now();
-            return value;
-        })
-            .finally(() => {
-            pending = undefined;
-        });
-        return pending;
-    };
+    async function read() {
+        reading = true;
+        // The app's list takes about a second, so ask for it rarely and reuse the last one between
+        // asks. Until the first one arrives, show local rows.
+        if (!appRead && now() - appReadAt >= appRefreshMs) {
+            appReadAt = now();
+            appRead = readApp().then((value) => {
+                if (value !== null) {
+                    lastApp = value;
+                    // Show the app's list now instead of waiting for the next refresh. A read still in
+                    // progress composes it itself.
+                    if (!reading && lastLocal !== null)
+                        cache.set(compose(lastLocal));
+                }
+                appRead = undefined;
+            });
+        }
+        let waited;
+        try {
+            const [, local] = await Promise.all([
+                Promise.race([appRead, new Promise((resolve) => (waited = setTimeout(resolve, waitMs)))]),
+                readMetadata().catch(() => null),
+            ]);
+            lastLocal = local;
+            return compose(local);
+        }
+        finally {
+            clearTimeout(waited);
+            reading = false;
+        }
+    }
+    // Answered from memory and refreshed in the background once a minute is old (no request waits
+    // for the slow reads after the first).
+    const cache = createReadCache({ read, ttlMs: 60_000, maxStaleMs: 300_000, now });
+    return () => cache.get();
 }

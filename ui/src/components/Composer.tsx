@@ -16,15 +16,11 @@ import styles from "./Composer.module.css";
 import { clipboardFiles } from "../features/attachments/files";
 import { DraftAttachments } from "../features/attachments/AttachmentList";
 import type { useAttachments } from "../features/attachments/useAttachments";
-import { queuesOnEnter } from "./sendPress";
+import { composerAction } from "./composerShortcuts";
 import { MicButton } from "../features/dictation/MicButton";
+import { RecordingBar } from "../features/dictation/RecordingBar";
 import { useDictation } from "../features/dictation/useDictation";
-import {
-  appendDictation,
-  editWithInterim,
-  togglesDictation,
-  withInterim,
-} from "../features/dictation/model";
+import { appendDictation, editWithInterim, withInterim } from "../features/dictation/model";
 import { ContextUsageIndicator } from "../features/context/ContextUsageIndicator";
 import { SkillPicker } from "../features/skills/SkillPicker";
 import { useSkillPicker } from "../features/skills/useSkillPicker";
@@ -50,8 +46,8 @@ interface ComposerProps {
   onStop?: () => void;
   stopping?: boolean;
   attachments: ReturnType<typeof useAttachments>;
-  /** Receives dictated text; the caller appends it to the draft. */
-  onDictation: (text: string, options?: { sentenceBreak?: boolean }) => void;
+  /** Receives dictated text once it is confirmed; the caller appends it to the draft. */
+  onDictation: (text: string) => void;
 }
 
 // Show the counter only when the limit is close enough to matter.
@@ -88,6 +84,7 @@ export function Composer({
   const hasContent = shown.trim().length > 0 || attachments.items.length > 0;
   const canSend = !disabled && !busy && !attachments.reading && hasContent;
   const showStop = onStop !== undefined && !busy && !hasContent;
+  const recording = dictation.state.phase !== "idle";
   const attachmentsDisabled = disabled || busy || attachments.reading;
   const skills = useSkillPicker({
     text: value,
@@ -120,18 +117,32 @@ export function Composer({
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (skills.onKeyDown(event)) return;
-    // Ctrl+Space toggles dictation from the box, once per press; it never types or sends.
-    if (togglesDictation({ ...event, isComposing: event.nativeEvent.isComposing })) {
-      if (disabled || dictation.unsupported) return;
-      event.preventDefault();
-      if (!event.repeat) dictation.toggle();
-      return;
+    const action = composerAction({
+      key: event.key,
+      code: event.code,
+      shiftKey: event.shiftKey,
+      ctrlKey: event.ctrlKey,
+      altKey: event.altKey,
+      metaKey: event.metaKey,
+      isComposing: event.nativeEvent.isComposing,
+      repeat: event.repeat,
+    });
+    switch (action) {
+      case "toggleDictation":
+        // Once per press; it never types or sends.
+        if (disabled || dictation.unsupported) return;
+        event.preventDefault();
+        if (!event.repeat) dictation.toggle();
+        return;
+      case "send":
+      case "queue":
+        event.preventDefault();
+        if (!event.repeat && canSend) submit(action === "queue" ? "enqueue" : "immediate");
+        return;
+      default:
+        // Shift+Enter is the field's own new line; Alt+M is handled by the form.
+        return;
     }
-    // Enter sends, Ctrl/Cmd/Alt+Enter queues, Shift+Enter inserts a newline; never fire while an
-    // IME is composing.
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    if (!event.repeat && canSend) submit(queuesOnEnter(event) ? "enqueue" : "immediate");
   };
 
   // Alt+M steps through the modes from anywhere in the composer; Tab and Shift+Tab stay native.
@@ -162,7 +173,6 @@ export function Composer({
         <Paper
           withBorder
           radius="lg"
-          shadow={disabled ? undefined : "sm"}
           ref={cardRef}
           className={styles.card}
           data-composer-fit={fit}
@@ -204,9 +214,9 @@ export function Composer({
             {...skills.fieldProps}
             data-interim={interim ? true : undefined}
             aria-label={`Message ${assistantName}`}
-            placeholder={`Message ${assistantName}…`}
+            placeholder="Ask anything. Use / for commands…"
             autosize
-            minRows={1}
+            minRows={2}
             maxRows={10}
             maxLength={LIMITS.maxPromptChars}
             value={shown}
@@ -236,30 +246,36 @@ export function Composer({
             wrap="nowrap"
             className={styles.footer}
             data-composer-toolbar
+            data-recording={recording || undefined}
           >
-            <ComposerTools
-              fit={fit}
-              attachments={attachments}
-              attachmentsDisabled={attachmentsDisabled}
-              skills={skills}
-              skillsDisabled={disabled || busy}
-              mic={<MicButton dictation={dictation} disabled={disabled || busy} />}
-            />
-            <Box className={styles.controls}>
-              <ModeChip settings={settings} compact={fit === "narrow"} />
-              <SessionControls settings={settings} fit={fit} />
-            </Box>
-            {shown.length >= COUNTER_FROM && (
-              <Text
-                span
-                size="xs"
-                c={shown.length >= LIMITS.maxPromptChars ? "red" : "dimmed"}
-                className={styles.counter}
-              >
-                {shown.length.toLocaleString()} / {LIMITS.maxPromptChars.toLocaleString()}
-              </Text>
+            {recording ? (
+              <RecordingBar dictation={dictation} />
+            ) : (
+              <>
+                <ComposerTools
+                  attachments={attachments}
+                  attachmentsDisabled={attachmentsDisabled}
+                  skills={skills}
+                  skillsDisabled={disabled || busy}
+                />
+                <Box className={styles.controls}>
+                  <ModeChip settings={settings} />
+                  <SessionControls settings={settings} fit={fit} />
+                </Box>
+                {shown.length >= COUNTER_FROM && (
+                  <Text
+                    span
+                    size="xs"
+                    c={shown.length >= LIMITS.maxPromptChars ? "red" : "dimmed"}
+                    className={styles.counter}
+                  >
+                    {shown.length.toLocaleString()} / {LIMITS.maxPromptChars.toLocaleString()}
+                  </Text>
+                )}
+                <ContextUsageIndicator connection={connection} withLabel={false} />
+                <MicButton dictation={dictation} disabled={disabled || busy} />
+              </>
             )}
-            <ContextUsageIndicator connection={connection} />
             <SendButton
               canSend={canSend}
               busy={busy}

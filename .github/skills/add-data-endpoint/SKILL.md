@@ -43,15 +43,17 @@ Reads do not authorize sending, editing, scheduling or other external writes.
   and allowed scope under host control.
 - For an HTTP reader, use a fixed service origin, a request timeout and limits
   on response bytes and pagination. Do not turn the endpoint into a general proxy.
-- If repeated reads need caching, keep it in the host with a short explicit TTL.
-  Separate account/scope entries, share concurrent refreshes and discard expired
-  data unless the response explicitly labels it stale. Avoid tight retry loops.
+- If repeated reads need caching, keep it in the host with `createReadCache`
+  (`src/host/read-cache.mts`): a short TTL, a stale limit, one cache per account/scope, shared
+  concurrent refreshes and a back-off after failure. It serves the last good value while refreshing
+  in the background, so label stale data in the response (a `checkedAt`) rather than hiding it.
 - In `src/host/http/routes.mts`, add a case to `route` inside
   `createRoutes`, after the existing Host, Origin and capability checks.
   Follow `API.share` for the GET-only method check using `notAllowed`.
-- Return through `sendReadJson` (a GET read that may be revalidated: `private, no-cache` plus an
-  ETag, so an unchanged answer costs a 304) or `sendJson` (the default for anything sensitive:
-  `no-store`), or `sendError`, so sensitive-response headers remain.
+- Return through `sendReadJson` (async; await or return it. A GET read that may be revalidated:
+  `private, no-cache` plus an ETag and brotli/gzip, so an unchanged answer costs a 304; pass
+  `volatileKeys: ["checkedAt"]` for a refresh timestamp) or `sendJson` (the default for anything
+  sensitive: `no-store`), or `sendError`, so sensitive-response headers remain.
   If adding an error code, update `ERROR_CODES` and `HTTP_STATUS_BY_CODE`.
   Map upstream failures to short, safe messages; do not log raw command output,
   headers, tokens, private records or credential-bearing error strings.

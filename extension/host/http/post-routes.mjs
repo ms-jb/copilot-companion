@@ -1,8 +1,8 @@
-import { ATTACHMENT_LIMITS, ERROR_CODES, SEND_STATUS, validateControlsPayload, validateReloadPayload, validateRespondPayload, validateSendPayload, validateQueuePayload, } from "../../shared/contract.mjs";
+import { ATTACHMENT_LIMITS, ERROR_CODES, SEND_STATUS, validateControlsPayload, validateOpenSessionPayload, validateReloadPayload, validateRespondPayload, validateSendPayload, validateQueuePayload, } from "../../shared/contract.mjs";
 import { ControlError } from "../controls/rpc-adapter.mjs";
 import { errorMessage, sendError, sendJson, sendRejected, statusFor } from "./responses.mjs";
 const MAX_TRACKED_SENDS = 500;
-export function createPostRoutes(bridge, policy, log) {
+export function createPostRoutes(bridge, policy, log, openSession) {
     const sendOutcomes = new Map();
     function rememberOutcome(requestId, record) {
         sendOutcomes.set(requestId, record);
@@ -123,5 +123,24 @@ export function createPostRoutes(bridge, policy, log) {
             return sendError(res, ERROR_CODES.queueFailed, "The queue didn't change. Try again.");
         sendJson(res, 200, { ok: true, status: "done" });
     }
-    return { handleControls, handleReload, handleStop, handleSend, handleRespond, handleQueue };
+    async function handleOpenSession(req, res) {
+        const payload = await policy.readPost(req, res, "error", validateOpenSessionPayload);
+        if (!payload)
+            return;
+        const outcome = await openSession(payload.targetId).catch(() => "failed");
+        if (outcome === "unavailable")
+            return sendError(res, ERROR_CODES.openSessionUnavailable, "This Copilot version cannot switch sessions from the canvas.");
+        if (outcome === "failed")
+            return sendError(res, ERROR_CODES.openSessionFailed, "The session didn't open. Try again.");
+        sendJson(res, 200, { ok: true, status: "opened" });
+    }
+    return {
+        handleControls,
+        handleReload,
+        handleStop,
+        handleSend,
+        handleRespond,
+        handleQueue,
+        handleOpenSession,
+    };
 }

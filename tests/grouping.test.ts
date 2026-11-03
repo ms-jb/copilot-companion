@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import type { ActivityItem, TranscriptEntry } from "../src/shared/contract.mts";
-import { interleaveActivity, markRuns, type Author } from "../ui/src/components/grouping.ts";
+import { markRuns, type Author } from "../ui/src/components/grouping.ts";
 import { buildRows, sameRow, type PendingMessage } from "../ui/src/components/transcriptRows.ts";
 
 const row = (author: Author, timestamp: string) => ({ author, timestamp });
@@ -35,25 +35,6 @@ it("keeps a turn with an unreadable time in the current run", () => {
   expect(rows.map((r) => r.continued)).toEqual([false, true]);
 });
 
-it("interleaves activity between entries by time and groups consecutive steps", () => {
-  const entries = [
-    { id: "u1", timestamp: "2026-10-17T10:00:00Z" },
-    { id: "a1", timestamp: "2026-10-17T10:00:05Z" },
-    { id: "a2", timestamp: "2026-10-17T10:00:09Z" },
-  ];
-  const steps = [
-    { id: "r1", timestamp: "2026-10-17T10:00:01Z" },
-    { id: "t1", timestamp: "2026-10-17T10:00:05Z" },
-    { id: "t2", timestamp: "2026-10-17T10:00:06Z" },
-    { id: "t3", timestamp: "2026-10-17T10:00:10Z" },
-  ];
-  const shape = interleaveActivity(entries, steps).map((item) =>
-    item.kind === "entry" ? item.entry.id : item.items.map((step) => step.id).join("+"),
-  );
-  expect(shape).toEqual(["u1", "r1", "a1", "t1+t2", "a2", "t3"]);
-  expect(interleaveActivity(entries, [])).toHaveLength(3);
-});
-
 it("builds transcript rows with runs, steps, pending sends and day separators", () => {
   const entries: TranscriptEntry[] = [
     { id: "user:1", kind: "user", text: "hi", timestamp: "2026-10-16T12:00:00" },
@@ -75,7 +56,7 @@ it("builds transcript rows with runs, steps, pending sends and day separators", 
   const rows = buildRows(entries, [pending], [thought], false);
   expect(rows.map((row) => [row.key, row.separator])).toEqual([
     ["user:1", "2026-10-16T12:00:00"],
-    ["activity:reasoning:1", "2026-10-17T12:00:01"],
+    ["activity:user:1", "2026-10-17T12:00:01"],
     ["assistant:1", null],
     ["assistant:2", null],
     ["pending:r1", null],

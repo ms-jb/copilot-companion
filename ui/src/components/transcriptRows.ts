@@ -1,8 +1,8 @@
 // Pure row model for the conversation: what each row shows and when it must re-render.
 import type { ActivityItem, SendMode, TranscriptAttachment, TranscriptEntry } from "../shared";
-import { visibleActivity } from "./activity";
-import { interleaveActivity, markRuns, type RunPosition } from "./grouping";
+import { markRuns, type RunPosition } from "./grouping";
 import { dayKey, toDate } from "./timeFormat";
+import { groupTurns, type TurnSteps } from "./working";
 
 /** A message the user just sent that the transcript has not confirmed yet. */
 export interface PendingMessage {
@@ -27,22 +27,13 @@ export type TranscriptRow = RowBase &
   (
     | ({ kind: "entry"; entry: TranscriptEntry } & RunPosition)
     | ({ kind: "pending"; message: PendingMessage } & RunPosition)
-    | { kind: "activity"; items: ActivityItem[] }
+    | { kind: "activity"; turn: TurnSteps }
   );
 
-/**
- * Orders entries, unconfirmed sends and visible activity into rows: runs of turns by one author,
- * steps between the messages of their turn, and a day separator wherever the local date changes.
- * `unread` puts its label above the entry it names.
- */
-export function buildRows(
-  entries: readonly TranscriptEntry[],
-  pending: readonly PendingMessage[],
-  activity: readonly ActivityItem[],
-  live: boolean,
-  unread: { entryId: string; label: string } | null = null,
-): TranscriptRow[] {
-  const messages = markRuns([
+type Message = ReturnType<typeof markMessages>[number];
+
+function markMessages(entries: readonly TranscriptEntry[], pending: readonly PendingMessage[]) {
+  return markRuns([
     ...entries.map((entry) => ({
       key: entry.id,
       timestamp: entry.timestamp,
@@ -56,30 +47,66 @@ export function buildRows(
       message,
     })),
   ]);
+}
+
+/**
+ * Orders entries, unconfirmed sends and activity into rows: runs of turns by one author, one
+ * "Working" group per turn right after the user's message that started it (the reply stays outside
+ * it), and a day separator wherever the local date changes. `unread` puts its label above the
+ * entry it names. `live` marks the newest turn as running.
+ */
+export function buildRows(
+  entries: readonly TranscriptEntry[],
+  pending: readonly PendingMessage[],
+  activity: readonly ActivityItem[],
+  live: boolean,
+  unread: { entryId: string; label: string } | null = null,
+): TranscriptRow[] {
+  const messages = markMessages(entries, pending);
+  const turns = groupTurns(entries, activity, live);
+  const byAnchor = new Map(turns.flatMap((turn) => (turn.anchorId ? [[turn.anchorId, turn]] : [])));
+  // Steps from before any user message sit where their time falls among the messages.
+  const loose = turns.find((turn) => turn.anchorId === null);
+
+  type Item = { kind: "message"; message: Message } | { kind: "turn"; turn: TurnSteps };
+  const timeline: Item[] = [];
+  let looseDone = loose === undefined;
+  for (const message of messages) {
+    if (!looseDone && loose && message.timestamp > loose.items[0]!.timestamp) {
+      timeline.push({ kind: "turn", turn: loose });
+      looseDone = true;
+    }
+    timeline.push({ kind: "message", message });
+    const anchored = "entry" in message ? byAnchor.get(message.entry.id) : undefined;
+    if (anchored) timeline.push({ kind: "turn", turn: anchored });
+  }
+  if (!looseDone && loose) timeline.push({ kind: "turn", turn: loose });
+
   let previousDay: string | null = null;
-  return interleaveActivity(messages, visibleActivity(activity, live)).map((item) => {
-    const timestamp = item.kind === "entry" ? item.entry.timestamp : item.items[0]!.timestamp;
+  return timeline.map((item) => {
+    const timestamp =
+      item.kind === "message" ? item.message.timestamp : item.turn.items[0]!.timestamp;
     const date = toDate(timestamp);
     const day = date ? dayKey(date) : previousDay;
     const separator = date && day !== previousDay ? timestamp : null;
     previousDay = day;
-    if (item.kind === "activity") {
+    if (item.kind === "turn") {
       return {
         kind: "activity",
-        key: `activity:${item.items[0]!.id}`,
+        key: `activity:${item.turn.anchorId ?? item.turn.items[0]!.id}`,
         separator,
         unread: null,
-        items: item.items,
+        turn: item.turn,
       };
     }
-    const { key, continued, endsRun } = item.entry;
-    return "entry" in item.entry
+    const { key, continued, endsRun } = item.message;
+    return "entry" in item.message
       ? {
           kind: "entry",
           key,
           separator,
-          unread: unread?.entryId === item.entry.entry.id ? unread.label : null,
-          entry: item.entry.entry,
+          unread: unread?.entryId === item.message.entry.id ? unread.label : null,
+          entry: item.message.entry,
           continued,
           endsRun,
         }
@@ -88,7 +115,7 @@ export function buildRows(
           key,
           separator,
           unread: null,
-          message: item.entry.message,
+          message: item.message.message,
           continued,
           endsRun,
         };
@@ -117,6 +144,13 @@ export function sameRow(a: TranscriptRow, b: TranscriptRow): boolean {
         a.endsRun === b.endsRun
       );
     case "activity":
-      return b.kind === "activity" && sameItems(a.items, b.items);
+      return (
+        b.kind === "activity" &&
+        sameItems(a.turn.items, b.turn.items) &&
+        a.turn.running === b.turn.running &&
+        a.turn.startMs === b.turn.startMs &&
+        a.turn.endMs === b.turn.endMs &&
+        a.turn.latestMs === b.turn.latestMs
+      );
   }
 }

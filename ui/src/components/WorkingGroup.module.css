@@ -1,0 +1,55 @@
+.group {
+  min-width: 0;
+}
+
+.header {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-2);
+  min-height: 28px;
+  padding: 2px var(--cc-space-2) 2px 0;
+  border-radius: var(--cc-radius-sm);
+  color: var(--cc-text-muted);
+  font-size: var(--cc-text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.header:hover {
+  color: var(--cc-text);
+}
+
+.header:focus-visible {
+  outline: 2px solid var(--cc-focus);
+  outline-offset: 2px;
+}
+
+.chevron {
+  display: inline-flex;
+  width: 18px;
+  justify-content: center;
+  color: var(--cc-text-faint);
+  transition: transform var(--cc-duration) var(--cc-ease);
+}
+
+.chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+/* The rail under the chevron groups the steps with their header. */
+.rail {
+  margin-inline-start: 8px;
+  padding-inline-start: var(--cc-space-3);
+  border-inline-start: 1px solid var(--cc-border);
+}
+
+@media (pointer: coarse) {
+  .header {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

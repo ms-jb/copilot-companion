@@ -203,9 +203,25 @@ it("shares concurrent reads and expires the metadata cache", async () => {
   await first;
   await read();
   expect(readMetadata).toHaveBeenCalledTimes(1);
-  now += 25_000;
+  now += 60_000;
   await read();
   expect(readMetadata).toHaveBeenCalledTimes(2);
+});
+
+it("reads the app's list at most once per refresh interval and reuses it between", async () => {
+  let now = timestamp;
+  const { session, execute } = source(vi.fn(async () => result(status([{ id: current }]))));
+  const readMetadata = vi.fn(async () => []);
+  const read = createSessionsReader({ ...base, session, readMetadata, now: () => now });
+  await read();
+  for (const calls of [2, 3]) {
+    now += 61_000;
+    await read();
+    await vi.waitFor(() => expect(readMetadata).toHaveBeenCalledTimes(calls));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  expect(execute).toHaveBeenCalledTimes(2);
+  expect((await read()).source).toBe("app");
 });
 
 it.each([

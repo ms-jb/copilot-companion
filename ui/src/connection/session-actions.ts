@@ -132,3 +132,16 @@ export async function requestStop(context: SendContext): Promise<StopOutcome> {
   }
   return { kind: "failed", message: field(body, "message") ?? "The session didn't stop." };
 }
+
+/** Switches the Copilot app to a listed session. False when it didn't open (use the link instead). */
+export async function requestOpenSession(context: SendContext, targetId: string): Promise<boolean> {
+  try {
+    const { status, body } = await postJson(context, API.openSession, {
+      sessionId: context.sessionId,
+      targetId,
+    });
+    return status >= 200 && status < 300 && field(body, "status") === "opened";
+  } catch {
+    return false;
+  }
+}

@@ -41,19 +41,12 @@ const MODE_ICONS: Record<SessionMode, ReactNode> = {
 };
 
 /**
- * The session mode, in the composer at every width: a shape for each mode and, for Plan and
- * Autopilot, its name, tinted blue and green. Interactive, the usual mode, shows only its shape
- * (the name stays in the accessible name and the menu). Pressing it lists the three modes
- * (Alt+M in the composer moves to the next one). Renders nothing when the host can't report a mode.
+ * The session mode, in the composer at every width, as its name in plain text like the Copilot app
+ * (Plan and Autopilot are tinted blue and green; the name says which, so color is never alone).
+ * Pressing it lists the three modes (Alt+M in the composer moves to the next one). Renders
+ * nothing when the host can't report a mode.
  */
-export function ModeChip({
-  settings,
-  compact = false,
-}: {
-  settings: SessionSettings;
-  /** A narrow composer: the word alone, so both names fit beside the other buttons. */
-  compact?: boolean;
-}) {
+export function ModeChip({ settings }: { settings: SessionSettings }) {
   const { mode, requested, disabled, apply } = settings;
   const size = useTouchSize();
   const [opened, setOpened] = useState(false);
@@ -69,7 +62,6 @@ export function ModeChip({
 
   const { label } = MODE_LABELS[mode];
   const color = MODE_COLORS[mode];
-  const iconOnly = mode === "interactive";
   return (
     <>
       <Menu
@@ -89,25 +81,21 @@ export function ModeChip({
               radius="md"
               size="compact-sm"
               h={size}
-              px={compact && !iconOnly ? 6 : "xs"}
-              miw={iconOnly ? size : undefined}
-              styles={iconOnly ? { section: { marginInlineEnd: 0 } } : undefined}
-              fw={500}
+              px="xs"
+              fw={400}
               flex="none"
               data-mode={mode}
               leftSection={
                 requested && "mode" in requested ? (
                   <Loader size={14} color="currentColor" />
-                ) : compact && !iconOnly ? undefined : (
-                  MODE_ICONS[mode]
-                )
+                ) : undefined
               }
               aria-label={`Mode: ${label}`}
               aria-haspopup="menu"
               aria-keyshortcuts="Alt+M"
               disabled={disabled}
             >
-              {iconOnly ? null : label}
+              {label}
             </Button>
           </ComposerTooltip>
         </Menu.Target>

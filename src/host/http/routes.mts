@@ -15,6 +15,7 @@ import type { SessionsInfo } from "../../shared/contract.mts";
 import type { TemplateConfig } from "../../shared/node/config.mts";
 import type { Bridge } from "../session/bridge.mts";
 import type { Logger } from "../logging.mts";
+import type { OpenOutcome } from "../sessions/open.mts";
 import type { createAssetHandler } from "./assets.mts";
 import type { createEventStream } from "./event-stream.mts";
 import { createPostRoutes } from "./post-routes.mts";
@@ -31,6 +32,7 @@ export function createRoutes({
   getSourceDir,
   getShareInfo,
   getSessions,
+  openSession,
   policy,
   assets,
   events,
@@ -43,11 +45,12 @@ export function createRoutes({
   getSourceDir: () => string;
   getShareInfo: () => ShareInfo;
   getSessions: () => Promise<SessionsInfo>;
+  openSession: (targetId: string) => Promise<OpenOutcome>;
   policy: RequestPolicy;
   assets: ReturnType<typeof createAssetHandler>;
   events: ReturnType<typeof createEventStream>;
 }) {
-  const posts = createPostRoutes(bridge, policy, log);
+  const posts = createPostRoutes(bridge, policy, log, openSession);
   function handleBootstrap(res: ServerResponse): void {
     const { snapshot, controls } = bridge.getSnapshot();
     const { activity: _activity, ...snapshotRest } = snapshot;
@@ -78,7 +81,7 @@ export function createRoutes({
     };
     sendJson(res, 200, body);
   }
-  function handleShare(res: ServerResponse): void {
+  function handleShare(res: ServerResponse): Promise<void> {
     let publicUrl: string | null = null;
     try {
       publicUrl = toPublicOrigin(getShareInfo().publicUrl);
@@ -86,7 +89,7 @@ export function createRoutes({
       log(`Could not read share info: ${errorMessage(error)}`, "warning");
     }
     const body: ShareInfo = { publicUrl };
-    sendReadJson(res, body);
+    return sendReadJson(res, body);
   }
   return async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const relative = policy.authorize(req, res);
@@ -131,6 +134,9 @@ export function createRoutes({
       case API.stop:
         if (method !== "POST") return notAllowed(res, "POST");
         return posts.handleStop(req, res);
+      case API.openSession:
+        if (method !== "POST") return notAllowed(res, "POST");
+        return posts.handleOpenSession(req, res);
       case API.queue:
         if (method !== "POST") return notAllowed(res, "POST");
         return posts.handleQueue(req, res);
@@ -157,7 +163,7 @@ export function createRoutes({
         if (!validateSessions(body)) {
           return sendError(res, ERROR_CODES.internal, "Session list is unavailable.");
         }
-        return sendReadJson(res, body);
+        return sendReadJson(res, body, { volatileKeys: ["checkedAt"] });
       }
       default:
         return sendError(res, ERROR_CODES.notFound, "Not found.");

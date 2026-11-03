@@ -257,7 +257,7 @@ it("doesn't cycle offline or from a mode the host can't report", () => {
   expect(unknown).toBe(false);
 });
 
-it("shows Plan and Autopilot in words and Interactive as its shape alone, at every composer width", () => {
+it("shows every mode as its name in plain text, at every composer width", () => {
   expect(MODE_COLORS).toEqual({ interactive: "gray", plan: "blue", autopilot: "green" });
   for (const width of [360, 480, 600, 730, 1000]) {
     const fit = composerFit(width);
@@ -276,10 +276,8 @@ it("shows Plan and Autopilot in words and Interactive as its shape alone, at eve
       );
       expect(html).toContain(`aria-label="Mode: ${label}"`);
       expect(html).toContain('aria-keyshortcuts="Alt+M"');
-      // Interactive is the usual mode: no visible word, but the name, tooltip target and tint stay.
-      if (mode === "interactive") expect(html).not.toContain(">Interactive<");
-      else expect(html).toContain(`>${label}</span>`);
-      expect(html).toContain("<svg");
+      // The name is visible text, as in the Copilot app, never an icon alone.
+      expect(html).toContain(`>${label}</span>`);
       expect(html).toContain(`data-mode="${mode}"`);
       expect(html).toContain(tint);
     }

@@ -68,7 +68,7 @@
 }
 
 .field {
-  padding: var(--cc-space-3) var(--cc-space-3) 0;
+  padding: var(--cc-space-4) var(--cc-space-4) 0;
 }
 
 .field .input {
@@ -77,6 +77,10 @@
   color: var(--cc-text);
   font-size: var(--cc-text-md);
   line-height: 1.5;
+}
+
+.field .input::placeholder {
+  color: var(--cc-text-faint);
 }
 
 /* Live dictation: the field's own text turns transparent and a copy painted under it shows the
@@ -111,7 +115,7 @@
 
 .footer {
   min-height: 44px;
-  padding: var(--cc-space-1) var(--cc-space-2) var(--cc-space-2);
+  padding: var(--cc-space-1) var(--cc-space-3) var(--cc-space-2);
 }
 
 .controls {

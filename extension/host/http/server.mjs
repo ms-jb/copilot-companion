@@ -14,7 +14,7 @@ export function createProviderServer({ config, bridge, uiDir, log = () => { }, g
     source: "unavailable",
     checkedAt: new Date().toISOString(),
     sessions: [],
-}), port: requestedPort = 0, generation = randomBytes(16).toString("base64url"), csrfToken = randomBytes(32).toString("base64url"), token = randomBytes(32).toString("base64url"), keepaliveMs = LIMITS.keepaliveMs, frameAncestors = "", }) {
+}), openSession = async () => "unavailable", port: requestedPort = 0, generation = randomBytes(16).toString("base64url"), csrfToken = randomBytes(32).toString("base64url"), token = randomBytes(32).toString("base64url"), keepaliveMs = LIMITS.keepaliveMs, frameAncestors = "", }) {
     const capabilityPath = `/${config.canvasId}/${token}/`;
     let listenPort = 0;
     let startPromise = null;
@@ -42,6 +42,7 @@ export function createProviderServer({ config, bridge, uiDir, log = () => { }, g
         getSourceDir,
         getShareInfo,
         getSessions,
+        openSession,
         policy,
         assets,
         events,

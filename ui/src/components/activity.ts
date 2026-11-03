@@ -1,9 +1,4 @@
-import type { ActivityItem, ToolState } from "../shared";
-
-/** Thinking stays in every turn; tool calls show only while their turn is running. */
-export function visibleActivity(items: readonly ActivityItem[], live: boolean): ActivityItem[] {
-  return live ? items.slice() : items.filter((item) => item.kind === "reasoning");
-}
+import type { ToolState } from "../shared";
 
 /** 182 ms, 2.4 s, 1m 05s. */
 export function formatDuration(ms: number): string {

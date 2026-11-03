@@ -14,6 +14,8 @@ import { LIMITS } from "../../src/shared/contract.mts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MicButton } from "../../ui/src/features/dictation/MicButton";
+import { RecordingBar } from "../../ui/src/features/dictation/RecordingBar";
+import { METER_DOTS } from "../../ui/src/features/dictation/levelMeter";
 import type { Dictation } from "../../ui/src/features/dictation/useDictation";
 
 it("appends heard words once and within the prompt limit", () => {
@@ -73,8 +75,9 @@ const dictation = (over: Partial<Dictation>): Dictation => ({
   state: IDLE_DICTATION,
   engine: "browser",
   unsupported: false,
-  elapsedMs: 0,
   toggle: vi.fn(),
+  confirm: vi.fn(),
+  cancel: vi.fn(),
   dismiss: vi.fn(),
   finishForSend: () => "",
   absorbInterim: vi.fn(),
@@ -96,15 +99,29 @@ it("shows a disabled, named microphone when browser recognition is unavailable",
   expect(html).toContain('aria-keyshortcuts="Control+Space"');
 });
 
-it("offers the shortcut on the idle microphone and a red stop while recording", () => {
-  expect(mic({})).toContain('aria-label="Dictate"');
-  const recording = mic({
+it("offers the shortcut on the idle microphone", () => {
+  const idle = mic({});
+  expect(idle).toContain('aria-label="Dictate"');
+  expect(idle).toContain('aria-keyshortcuts="Control+Space"');
+});
+
+const bar = (over: Partial<Dictation>) =>
+  renderToStaticMarkup(
+    createElement(
+      MantineProvider,
+      null,
+      createElement(RecordingBar, { dictation: dictation(over) }),
+    ),
+  );
+
+it("shows a meter, a cancel and a confirm while listening", () => {
+  const html = bar({
     state: { ...IDLE_DICTATION, phase: "recording", engine: "browser", startedAt: 0 },
-    elapsedMs: 7000,
   });
-  expect(recording).toContain('aria-label="Stop dictation"');
-  expect(recording).toContain('aria-pressed="true"');
-  expect(recording).toContain("0:07");
+  expect(html).toContain('aria-label="Cancel dictation"');
+  expect(html).toContain('aria-label="Use dictated text"');
+  expect(html.match(/class="[^"]*dot[^"]*"/g)).toHaveLength(METER_DOTS);
+  expect(html).toContain("Listening.");
 });
 
 it("toggles dictation on Ctrl+Space alone", () => {

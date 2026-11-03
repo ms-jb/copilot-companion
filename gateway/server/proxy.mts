@@ -41,8 +41,11 @@ const PRIVATE_HEADERS = ["connection", "keep-alive", "transfer-encoding", "set-c
 
 /** Answers from a stored reply, as a 304 when the request already has this ETag. */
 function serveCached(request: IncomingMessage, response: ServerResponse, reply: CachedReply) {
+  const weak = (tag: string) => tag.trim().replace(/^W\//, "");
   const tags = String(request.headers["if-none-match"] ?? "");
-  const match = tags.split(",").some((tag) => tag.trim() === reply.headers.etag);
+  const match = tags
+    .split(",")
+    .some((tag) => tag.trim() === "*" || weak(tag) === weak(String(reply.headers.etag)));
   if (match) {
     const { "content-length": _length, "content-type": _type, ...headers } = reply.headers;
     response.writeHead(304, headers);
@@ -62,8 +65,9 @@ export function createProxy(selectProvider: SelectProvider) {
     path: string,
     body?: Buffer,
   ) {
+    const acceptEncoding = String(request.headers["accept-encoding"] ?? "");
     if (request.method === "GET" && isGetCached(path)) {
-      const kept = replies.get(state.generation, path);
+      const kept = replies.get(state.generation, path, acceptEncoding);
       if (kept) return serveCached(request, response, kept);
     } else if (request.method === "POST") {
       replies.clear(path);
@@ -117,7 +121,8 @@ export function createProxy(selectProvider: SelectProvider) {
           const chunks: Buffer[] = [];
           reply.on("data", (chunk: Buffer) => chunks.push(chunk));
           reply.on("end", () => {
-            if (reply.complete) replies.set(state.generation, path, out, Buffer.concat(chunks));
+            if (reply.complete)
+              replies.set(state.generation, path, out, Buffer.concat(chunks), acceptEncoding);
           });
         }
         reply.on("error", () => {

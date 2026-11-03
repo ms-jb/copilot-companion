@@ -4,6 +4,7 @@ import {
   ERROR_CODES,
   SEND_STATUS,
   validateControlsPayload,
+  validateOpenSessionPayload,
   validateReloadPayload,
   validateRespondPayload,
   validateSendPayload,
@@ -15,12 +16,18 @@ import type { SendOutcome } from "../session/send-controller.mts";
 import { ControlError } from "../controls/rpc-adapter.mts";
 import type { RespondOutcome } from "../prompts/rpc-adapter.mts";
 import type { Logger } from "../logging.mts";
+import type { OpenOutcome } from "../sessions/open.mts";
 import type { RequestPolicy } from "./request-policy.mts";
 import { errorMessage, sendError, sendJson, sendRejected, statusFor } from "./responses.mts";
 
 const MAX_TRACKED_SENDS = 500;
 
-export function createPostRoutes(bridge: Bridge, policy: RequestPolicy, log: Logger) {
+export function createPostRoutes(
+  bridge: Bridge,
+  policy: RequestPolicy,
+  log: Logger,
+  openSession: (targetId: string) => Promise<OpenOutcome>,
+) {
   const sendOutcomes = new Map<string, { outcome: SendOutcome | null }>();
   function rememberOutcome(requestId: string, record: { outcome: SendOutcome | null }): void {
     sendOutcomes.set(requestId, record);
@@ -147,5 +154,27 @@ export function createPostRoutes(bridge: Bridge, policy: RequestPolicy, log: Log
       return sendError(res, ERROR_CODES.queueFailed, "The queue didn't change. Try again.");
     sendJson(res, 200, { ok: true, status: "done" });
   }
-  return { handleControls, handleReload, handleStop, handleSend, handleRespond, handleQueue };
+  async function handleOpenSession(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const payload = await policy.readPost(req, res, "error", validateOpenSessionPayload);
+    if (!payload) return;
+    const outcome = await openSession(payload.targetId).catch(() => "failed" as const);
+    if (outcome === "unavailable")
+      return sendError(
+        res,
+        ERROR_CODES.openSessionUnavailable,
+        "This Copilot version cannot switch sessions from the canvas.",
+      );
+    if (outcome === "failed")
+      return sendError(res, ERROR_CODES.openSessionFailed, "The session didn't open. Try again.");
+    sendJson(res, 200, { ok: true, status: "opened" });
+  }
+  return {
+    handleControls,
+    handleReload,
+    handleStop,
+    handleSend,
+    handleRespond,
+    handleQueue,
+    handleOpenSession,
+  };
 }

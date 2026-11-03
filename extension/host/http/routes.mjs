@@ -2,8 +2,8 @@ import { API, CONTRACT_VERSION, ERROR_CODES, IDENTITY_APP, LIMITS, toPublicOrigi
 import { createPostRoutes } from "./post-routes.mjs";
 import { isRead } from "./request-policy.mjs";
 import { errorMessage, notAllowed, sendError, sendJson, sendReadJson } from "./responses.mjs";
-export function createRoutes({ config, bridge, generation, csrfToken, log, getSourceDir, getShareInfo, getSessions, policy, assets, events, }) {
-    const posts = createPostRoutes(bridge, policy, log);
+export function createRoutes({ config, bridge, generation, csrfToken, log, getSourceDir, getShareInfo, getSessions, openSession, policy, assets, events, }) {
+    const posts = createPostRoutes(bridge, policy, log, openSession);
     function handleBootstrap(res) {
         const { snapshot, controls } = bridge.getSnapshot();
         const { activity: _activity, ...snapshotRest } = snapshot;
@@ -44,7 +44,7 @@ export function createRoutes({ config, bridge, generation, csrfToken, log, getSo
             log(`Could not read share info: ${errorMessage(error)}`, "warning");
         }
         const body = { publicUrl };
-        sendReadJson(res, body);
+        return sendReadJson(res, body);
     }
     return async function route(req, res) {
         const relative = policy.authorize(req, res);
@@ -100,6 +100,10 @@ export function createRoutes({ config, bridge, generation, csrfToken, log, getSo
                 if (method !== "POST")
                     return notAllowed(res, "POST");
                 return posts.handleStop(req, res);
+            case API.openSession:
+                if (method !== "POST")
+                    return notAllowed(res, "POST");
+                return posts.handleOpenSession(req, res);
             case API.queue:
                 if (method !== "POST")
                     return notAllowed(res, "POST");
@@ -131,7 +135,7 @@ export function createRoutes({ config, bridge, generation, csrfToken, log, getSo
                 if (!validateSessions(body)) {
                     return sendError(res, ERROR_CODES.internal, "Session list is unavailable.");
                 }
-                return sendReadJson(res, body);
+                return sendReadJson(res, body, { volatileKeys: ["checkedAt"] });
             }
             default:
                 return sendError(res, ERROR_CODES.notFound, "Not found.");

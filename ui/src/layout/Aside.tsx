@@ -1,9 +1,11 @@
+import { Skeleton } from "@mantine/core";
 import type { Connection } from "../useConnection";
 import { CloseIcon } from "../views/icons";
 import { AddPanelCard } from "../views/panels/AddPanelCard";
 import { asidePanels } from "../views/registry";
 import classes from "./Aside.module.css";
 import { IconButton } from "./IconButton";
+import { PaneBoundary } from "./PaneBoundary";
 
 interface AsideProps {
   connection: Connection;
@@ -28,7 +30,9 @@ export function Aside({ connection, onClose }: AsideProps) {
             <h2 id={`panel-${panel.id}`} className={classes.panelTitle}>
               {panel.title}
             </h2>
-            <panel.component connection={connection} />
+            <PaneBoundary title={panel.title} fallback={<Skeleton height={72} radius="md" />}>
+              <panel.component connection={connection} />
+            </PaneBoundary>
           </section>
         ))}
         {asidePanels.length === 0 && (

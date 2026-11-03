@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from "node:http";
 import { ERROR_CODES, HTTP_STATUS_BY_CODE, SEND_STATUS } from "../../shared/contract.mts";
 import { SENSITIVE_RESPONSE_HEADERS } from "../../shared/node/security.mts";
+import { createCompressor, isCompressible, pickEncoding } from "./compression.mts";
 
 export const statusFor = (code: string): number => HTTP_STATUS_BY_CODE[code] ?? 500;
 export const errorMessage = (error: unknown): string =>
@@ -51,23 +52,52 @@ export function sendJson(
   });
   res.end(payload);
 }
+const compressor = createCompressor({ maxEntries: 16 });
+const digest = (text: string) => createHash("sha1").update(text).digest("base64url").slice(0, 22);
+
 /**
  * Sends a GET body that may be reused: `private, no-cache` plus an ETag over the serialized body,
  * so the browser (or the gateway) revalidates cheaply and gets a 304 when nothing changed.
+ * Bodies of 1 KB or more go out brotli or gzip, compressed once per body. Only for replies that
+ * carry no secret: a CSRF token next to reflected text is why bootstrap never takes this path.
+ * `volatileKeys` (a refresh timestamp, say) are left out of the ETag so they alone don't defeat
+ * revalidation; the ETag is then weak, and a 304 keeps the browser's copy of those fields.
  * Anything sensitive (bootstrap, CSRF) keeps using `sendJson` and its `no-store`.
  */
-export function sendReadJson(res: ServerResponse, body: unknown): void {
+export async function sendReadJson(
+  res: ServerResponse,
+  body: unknown,
+  { volatileKeys = [] }: { volatileKeys?: readonly string[] } = {},
+): Promise<void> {
   const payload = JSON.stringify(body);
-  const etag = `"${createHash("sha1").update(payload).digest("base64url").slice(0, 22)}"`;
+  const semantic = volatileKeys.length
+    ? JSON.stringify(body, (key, value: unknown) =>
+        volatileKeys.includes(key) ? undefined : value,
+      )
+    : payload;
+  const tag = digest(semantic);
+  const encoding =
+    res.req && isCompressible("application/json", Buffer.byteLength(payload))
+      ? pickEncoding(res.req.headers["accept-encoding"])
+      : null;
   const { pragma: _pragma, ...safe } = baseHeaders("application/json; charset=utf-8");
   const headers: OutgoingHttpHeaders = {
     ...safe,
     "cache-control": "private, no-cache",
-    etag,
+    vary: "accept-encoding",
+    etag: volatileKeys.length || encoding ? `W/"${tag}"` : `"${tag}"`,
   };
   if (res.req && notModified(res.req, res, headers)) return;
-  res.writeHead(200, { ...headers, "content-length": Buffer.byteLength(payload) });
-  res.end(payload);
+  let out: Buffer = Buffer.from(payload);
+  if (encoding) {
+    const packed = await compressor.compress(digest(payload), out, encoding);
+    if (packed) {
+      out = packed;
+      headers["content-encoding"] = encoding;
+    }
+  }
+  res.writeHead(200, { ...headers, "content-length": out.length });
+  res.end(out);
 }
 export function sendError(
   res: ServerResponse,
