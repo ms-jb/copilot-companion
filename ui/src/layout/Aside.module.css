@@ -14,7 +14,7 @@
   justify-content: space-between;
   gap: var(--cc-space-2);
   min-height: var(--cc-topbar-height);
-  padding-inline: var(--cc-space-4) var(--cc-space-2);
+  padding-inline: var(--cc-space-3) var(--cc-space-2);
   border-bottom: 1px solid color-mix(in srgb, var(--cc-border) 70%, transparent);
 }
 

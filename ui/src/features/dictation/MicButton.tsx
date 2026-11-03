@@ -18,10 +18,10 @@ export function MicButton({ dictation, disabled }: { dictation: Dictation; disab
       data-state={phase}
       disabled={(disabled && !active) || unsupported}
       loading={phase === "starting"}
-      loaderProps={{ size: 16 }}
+      loaderProps={{ size: 12 }}
       onClick={toggle}
     >
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
         <rect
           x="9"
           y="3"

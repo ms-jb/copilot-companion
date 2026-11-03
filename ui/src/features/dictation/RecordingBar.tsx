@@ -2,14 +2,14 @@ import { ActionIcon, Box, Group, VisuallyHidden } from "@mantine/core";
 import type { CSSProperties } from "react";
 import { CheckIcon } from "../../components/ChatIcons";
 import { ComposerTooltip } from "../../components/ComposerIconButton";
-import { useTouchSize } from "../../components/touchSize";
+import { CONTROL_SIZE } from "../../components/controlSize";
 import { dotScale } from "./levelMeter";
 import { useLevelHistory } from "./useLevelHistory";
 import type { Dictation } from "./useDictation";
 import styles from "./Dictation.module.css";
 
 const XIcon = () => (
-  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
     <path
       d="M7 7l10 10M17 7 7 17"
       fill="none"
@@ -26,16 +26,10 @@ const XIcon = () => (
  */
 export function RecordingBar({ dictation }: { dictation: Dictation }) {
   const { state, confirm, cancel } = dictation;
-  const size = useTouchSize();
   const listening = state.phase === "recording";
   const levels = useLevelHistory(listening, state.interim);
   return (
-    <Group
-      gap={size === 44 ? 4 : "xs"}
-      wrap="nowrap"
-      className={styles.bar}
-      data-state={state.phase}
-    >
+    <Group gap="xs" wrap="nowrap" className={styles.bar} data-state={state.phase}>
       <Box className={styles.meter} aria-hidden="true" data-listening={listening || undefined}>
         {levels.map((level, index) => (
           <span
@@ -47,7 +41,7 @@ export function RecordingBar({ dictation }: { dictation: Dictation }) {
       </Box>
       <ComposerTooltip label="Cancel and discard (nothing is added)">
         <ActionIcon
-          size={size}
+          size={CONTROL_SIZE}
           radius="xl"
           variant="subtle"
           color="gray"
@@ -59,7 +53,7 @@ export function RecordingBar({ dictation }: { dictation: Dictation }) {
       </ComposerTooltip>
       <ComposerTooltip label="Add to message (Ctrl+Space)">
         <ActionIcon
-          size={size}
+          size={CONTROL_SIZE}
           radius="xl"
           variant="filled"
           color="gray"
@@ -67,10 +61,10 @@ export function RecordingBar({ dictation }: { dictation: Dictation }) {
           aria-label="Use dictated text"
           aria-keyshortcuts="Control+Space"
           loading={state.phase === "starting"}
-          loaderProps={{ size: 14 }}
+          loaderProps={{ size: 12 }}
           onClick={confirm}
         >
-          <CheckIcon size={16} />
+          <CheckIcon size={14} />
         </ActionIcon>
       </ComposerTooltip>
       <VisuallyHidden role="status" aria-live="polite">

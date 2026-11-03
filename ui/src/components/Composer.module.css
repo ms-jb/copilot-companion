@@ -3,36 +3,30 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  padding: 0 max(var(--cc-space-4), env(safe-area-inset-right))
-    calc(var(--cc-space-3) + env(safe-area-inset-bottom))
-    max(var(--cc-space-4), env(safe-area-inset-left));
+  padding: 0 max(var(--cc-space-3), env(safe-area-inset-right))
+    calc(var(--cc-space-2) + env(safe-area-inset-bottom))
+    max(var(--cc-space-3), env(safe-area-inset-left));
   background: var(--cc-bg);
 }
 
+/* One edge, whatever the state: the 1px border plus an inset line of the same colour (a 2px edge).
+   --cc-edge is the border colour (strong; the mode's for Plan and Autopilot; the focus ring's while
+   focused), so focus replaces the edge instead of stacking a second ring on it (no outline, no
+   outer shadow), and it can never be clipped by an ancestor. */
 .card {
+  --cc-edge: var(--cc-border-strong);
+  /* One inset between the card's border and the text and the toolbar's ends. */
+  --cc-composer-pad: var(--cc-space-2);
+  --cc-composer-fz: var(--cc-text-sm);
+  --cc-composer-lh: 20px;
   width: 100%;
   max-width: var(--cc-content-max, 760px);
   margin-inline: auto;
-  border-color: var(--cc-border-strong);
+  border-color: var(--cc-edge);
   background: var(--cc-surface-raised);
   transition:
     border-color var(--cc-duration) var(--cc-ease),
     box-shadow var(--cc-duration) var(--cc-ease);
-}
-
-/* The focus ring is the page's own: 2px, offset from the card, in every mode. The mode edge keeps
-   its colour and width, so a focused Plan or Autopilot card is not told apart by 1px alone. */
-.card:focus-within {
-  border-color: var(--cc-focus);
-  box-shadow:
-    0 0 0 1px var(--cc-focus),
-    var(--cc-shadow-sm);
-  outline: 2px solid var(--cc-focus);
-  outline-offset: 2px;
-}
-
-.card[data-disabled] {
-  border-color: var(--cc-border);
 }
 
 /* The session mode tints the card's edge (Interactive keeps the plain one). Palette tokens only;
@@ -53,36 +47,36 @@
   --cc-mode: var(--mantine-color-green-7);
 }
 
-/* A 2px edge: the border plus an inset line, so it reads as a mode and not as a focus ring. */
 .card[data-mode="plan"]:not([data-disabled]),
 .card[data-mode="autopilot"]:not([data-disabled]) {
-  border-color: var(--cc-mode);
-  box-shadow: inset 0 0 0 1px var(--cc-mode);
+  --cc-edge: var(--cc-mode);
+  box-shadow: inset 0 0 0 1px var(--cc-edge);
 }
 
-.card[data-mode="plan"]:not([data-disabled]):focus-within,
-.card[data-mode="autopilot"]:not([data-disabled]):focus-within {
-  box-shadow:
-    inset 0 0 0 1px var(--cc-mode),
-    var(--cc-shadow-sm);
+/* Focus keeps the 2px edge (a plain Interactive card gains the inset line) and takes the focus
+   colour; the mode chip beside it still names the mode. Only the text field lights it: a focused
+   chip or button inside draws its own ring, and two rings would stack. */
+.card:has(.input:focus):not([data-disabled]) {
+  --cc-edge: var(--cc-focus);
+  box-shadow: inset 0 0 0 1px var(--cc-edge);
 }
 
-/* One inset, --cc-composer-pad, between the card's border and everything inside it: the text, the
-   toolbar's left and right ends and its bottom. The toolbar sits a space-1 under the text. */
-.card {
-  --cc-composer-pad: var(--cc-space-3);
+.card[data-disabled] {
+  --cc-edge: var(--cc-border);
 }
 
 .field {
-  padding: var(--cc-composer-pad) var(--cc-composer-pad) 0;
+  padding: 10px var(--cc-composer-pad) 0;
 }
 
+/* The card shows the focus, so the field adds no ring of its own. */
 .field .input {
-  min-height: 24px;
+  min-height: 48px;
   padding: 0;
+  outline: none;
   color: var(--cc-text);
-  font-size: var(--cc-text-md);
-  line-height: 1.5;
+  font-size: var(--cc-composer-fz);
+  line-height: var(--cc-composer-lh);
 }
 
 .field .input::placeholder {
@@ -101,8 +95,8 @@
   overflow: hidden;
   color: var(--cc-text);
   font: inherit;
-  font-size: var(--cc-text-md);
-  line-height: 1.5;
+  font-size: var(--cc-composer-fz);
+  line-height: var(--cc-composer-lh);
   white-space: pre-wrap;
   overflow-wrap: break-word;
   pointer-events: none;
@@ -120,17 +114,27 @@
 }
 
 .footer {
-  padding: var(--cc-space-1) var(--cc-composer-pad) var(--cc-composer-pad);
+  padding: var(--cc-space-1) var(--cc-composer-pad) 10px;
 }
 
+/* The chips scroll sideways when the row is tight, and a scroller clips its overflow, focus ring
+   included. The padding gives the 2px ring (plus its 2px offset) room inside the clip; the equal
+   negative margin keeps the row exactly where it was. */
 .controls {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--cc-space-1);
+  padding: 4px;
+  margin: -4px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+/* The buttons on the right (counter, context, dictate, send) sit a little apart from the chips. */
+.controls ~ * {
+  margin-inline-start: 10px;
 }
 
 .counter {
@@ -139,7 +143,6 @@
 }
 
 .send {
-  overflow: visible;
   /* Mantine swaps a disabled filled button for the sunken fill, which all but vanishes against the
      composer. Keep a visible boundary and inverse ink instead. */
   --mantine-color-disabled: var(--cc-text-faint);
@@ -151,21 +154,12 @@
   -webkit-touch-callout: none;
 }
 
-/* The disc is smaller than the other buttons; its hit area is not (36px, 44px on touch). */
-.send::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-}
-
-/* 16px stops iOS Safari from zooming into the field. */
-@media (max-width: 768px), (pointer: coarse) {
-  .send::after {
-    inset: -3px;
-  }
-  .field .input,
-  .mirror {
-    font-size: var(--cc-text-lg);
+/* A touch keyboard zooms the page into a field under 16px (iOS Safari), so a touch screen reads at
+   16px. A mouse, at any width, keeps the app's size. */
+@media (pointer: coarse) {
+  .card {
+    --cc-composer-fz: var(--cc-text-lg);
+    --cc-composer-lh: 24px;
   }
 }
 

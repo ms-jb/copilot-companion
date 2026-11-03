@@ -18,7 +18,7 @@ const PaperclipIcon = () => (
 );
 
 const PlusIcon = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
     <path
       d="M12 5v14M5 12h14"
       fill="none"
@@ -88,7 +88,7 @@ export function ComposerTools({
               active={menuOpened}
               hideTip={menuOpened}
               loading={attachments.reading}
-              loaderProps={{ size: 16 }}
+              loaderProps={{ size: 12 }}
             >
               <PlusIcon />
             </ComposerIconButton>

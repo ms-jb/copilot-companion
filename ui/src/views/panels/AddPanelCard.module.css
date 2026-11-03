@@ -63,14 +63,3 @@
   border-color: var(--cc-border-strong);
   background: var(--cc-surface-sunken);
 }
-
-.prompt:focus-visible {
-  outline: 2px solid var(--cc-focus);
-  outline-offset: 1px;
-}
-
-@media (pointer: coarse) {
-  .prompt {
-    min-height: 44px;
-  }
-}

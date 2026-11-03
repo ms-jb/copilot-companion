@@ -69,7 +69,7 @@ function CodeBlock({
                 onClick={() => void copy()}
                 aria-label={copied ? "Copied code" : "Copy code"}
                 disabled={!controller.current.canCopy}
-                size="lg"
+                size={24}
               >
                 {copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
               </ActionIcon>

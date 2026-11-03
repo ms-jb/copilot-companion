@@ -5,15 +5,17 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 var(--cc-space-2);
-  border: 1px solid transparent;
+  justify-content: center;
+  gap: var(--cc-space-1);
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--cc-text-muted);
   font: inherit;
   font-size: var(--cc-text-xs);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition:
@@ -21,21 +23,15 @@
     color var(--cc-duration) var(--cc-ease);
 }
 
-.trigger::after {
-  content: "";
-  position: absolute;
-  inset: -8px -2px;
+.trigger[data-bare] {
+  width: 24px;
+  padding: 0;
 }
 
 .trigger:hover,
 .trigger[aria-expanded="true"] {
   background: var(--cc-surface-sunken);
   color: var(--cc-text);
-}
-
-.trigger:focus-visible {
-  outline: 2px solid var(--cc-focus);
-  outline-offset: 1px;
 }
 
 .trigger[data-tone="warn"] {
@@ -47,7 +43,6 @@
 }
 
 .label {
-  min-width: 3ch;
   text-align: start;
   white-space: nowrap;
 }
@@ -169,20 +164,6 @@
 
 .actions {
   margin-top: var(--cc-space-1);
-}
-
-/* The composer's 44px touch size (components/touchSize.ts). */
-@media (max-width: 768px), (pointer: coarse) {
-  .trigger {
-    min-width: 44px;
-    height: 44px;
-    padding-inline: var(--cc-space-1);
-    justify-content: center;
-  }
-
-  .trigger::after {
-    content: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

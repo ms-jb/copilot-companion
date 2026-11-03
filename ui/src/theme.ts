@@ -7,7 +7,6 @@ import {
   type VariantColorsResolver,
 } from "@mantine/core";
 import { useSyncExternalStore } from "react";
-import classes from "./theme.module.css";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -126,7 +125,6 @@ export const theme = createTheme({
   components: {
     // iOS Safari zooms into a focused field under 16px, so every field reads at 16px.
     Input: Input.extend({ vars: () => ({ wrapper: { "--input-fz": "16px" } }) }),
-    Menu: { classNames: { item: classes.touchRow } },
     Tooltip: { defaultProps: { openDelay: 400, transitionProps: { duration: 120 } } },
     Drawer: {
       defaultProps: {

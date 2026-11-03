@@ -85,11 +85,6 @@
   color: var(--cc-text);
 }
 
-.pagerButton:focus-visible {
-  outline: 2px solid var(--cc-focus);
-  outline-offset: 1px;
-}
-
 /* Scrolls inside itself so a long request never pushes the composer off screen. */
 .body {
   display: flex;
@@ -163,12 +158,6 @@
   font-size: var(--cc-text-sm);
 }
 
-.detail:focus-visible,
-.plan:focus-visible {
-  outline: 2px solid var(--cc-focus);
-  outline-offset: 1px;
-}
-
 .warning {
   display: flex;
   align-items: flex-start;
@@ -224,20 +213,10 @@
   }
 }
 
-/* Phones and touch screens: full-width, 44px targets. */
+/* Phones and touch screens: full-width buttons. */
 @media (max-width: 768px), (pointer: coarse) {
   .button {
-    --button-height: 44px;
     flex: 1 1 auto;
-  }
-
-  .choice {
-    min-height: 44px;
-  }
-
-  .pagerButton {
-    width: 44px;
-    height: 44px;
   }
 
   .header {
