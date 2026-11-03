@@ -156,6 +156,12 @@ function fakeNativeQueue(texts: string[]) {
       return { updated: true };
     }),
     deliverNext: () => rows.shift(),
+    live: true,
+    sendNow: vi.fn(async ({ id }: { id: string }) => {
+      if (!rpc.live) return { steered: false };
+      rows = rows.filter((row) => row.id !== id);
+      return { steered: true };
+    }),
   };
   return rpc;
 }
@@ -194,7 +200,7 @@ it("attaches the composer request id to the queue item it created", async () => 
   bridge.dispose();
 });
 
-it("sends a queued message now through the session, then drops it from the queue", async () => {
+it("sends a queued message now by steering it into the live turn through the session", async () => {
   const rpc = fakeNativeQueue(["wait", "later"]);
   const send = vi.fn(async (_options: { prompt: string; mode?: string }) => "m9");
   const bridge = createSessionBridge({ ...fakeSession({ queue: rpc }), send });
@@ -202,7 +208,9 @@ it("sends a queued message now through the session, then drops it from the queue
   expect(
     await bridge.changeQueue({ action: "send_now", id: "q1", requestId: "request-0009" }),
   ).toBe("done");
-  expect(send).toHaveBeenCalledWith(expect.objectContaining({ prompt: "wait", mode: "immediate" }));
+  expect(rpc.sendNow).toHaveBeenCalledWith({ id: "q1" });
+  expect(send).not.toHaveBeenCalled();
+  expect(rpc.removeAt).not.toHaveBeenCalled();
   expect(bridge.getSnapshot().snapshot.queue?.items?.map((item) => item.text)).toEqual(["later"]);
   bridge.dispose();
 });
@@ -264,48 +272,78 @@ it("serializes changes from two clients so a repeated remove acts once", async (
 
 it("sends one queued item now once, even when two clients click it together", async () => {
   const rpc = fakeNativeQueue(["wait", "later"]);
-  const sendImmediate = vi.fn(async () => true);
-  const queue = createQueueTracker(rpc, vi.fn(), { sendImmediate });
+  const queue = createQueueTracker(rpc, vi.fn());
   await queue.refresh();
   const outcomes = await Promise.all([
     queue.change({ action: "send_now", id: "q1", requestId: "request-101" }),
     queue.change({ action: "send_now", id: "q1", requestId: "request-102" }),
   ]);
   expect(outcomes.sort()).toEqual(["done", "gone"]);
-  expect(sendImmediate).toHaveBeenCalledOnce();
-  expect(sendImmediate).toHaveBeenCalledWith("wait", "request-101");
+  expect(rpc.sendNow).toHaveBeenCalledOnce();
   expect(queue.snapshot().items?.map((item) => item.id)).toEqual(["q2"]);
   queue.dispose();
 });
 
-it("replays a send-now request id without sending again", async () => {
+it("replays a send-now request id without steering again", async () => {
   const rpc = fakeNativeQueue(["wait"]);
-  const sendImmediate = vi.fn(async () => true);
-  const queue = createQueueTracker(rpc, vi.fn(), { sendImmediate });
+  const queue = createQueueTracker(rpc, vi.fn());
   await queue.refresh();
   const change = { action: "send_now", id: "q1", requestId: "request-555" } as const;
   expect(await queue.change(change)).toBe("done");
   expect(await queue.change(change)).toBe("done");
-  expect(sendImmediate).toHaveBeenCalledOnce();
-  expect(rpc.removeAt).toHaveBeenCalledOnce();
+  expect(rpc.sendNow).toHaveBeenCalledOnce();
   queue.dispose();
 });
 
-it("keeps an item queued when send-now cannot deliver it, and never sends a clipped one", async () => {
-  const rpc = fakeNativeQueue(["wait", "x".repeat(QUEUE_LIMITS.maxTextChars + 1)]);
-  const sendImmediate = vi.fn(async () => false);
-  const queue = createQueueTracker(rpc, vi.fn(), { sendImmediate });
+it("does not report a steered message as removed before its user message arrives", async () => {
+  const rpc = fakeNativeQueue(["wait"]);
+  const queue = createQueueTracker(rpc, vi.fn());
+  queue.admitted("m1", "request-1");
   await queue.refresh();
   expect(await queue.change({ action: "send_now", id: "q1", requestId: "request-700" })).toBe(
+    "done",
+  );
+  expect(queue.snapshot().removedRequestIds).toEqual([]);
+  queue.dispose();
+});
+
+it("runs the item next when no turn is live to steer into, as the CLI does", async () => {
+  const rpc = fakeNativeQueue(["first", "second"]);
+  rpc.live = false;
+  const queue = createQueueTracker(rpc, vi.fn());
+  await queue.refresh();
+  expect(await queue.change({ action: "send_now", id: "q2", requestId: "request-800" })).toBe(
+    "done",
+  );
+  expect(rpc.moveItem).toHaveBeenCalledWith({ id: "q2", toPosition: 0 });
+  expect(queue.snapshot().items?.map((item) => item.id)).toEqual(["q2", "q1"]);
+  queue.dispose();
+});
+
+it("keeps an item queued when send-now fails, and leaves queued commands alone", async () => {
+  const rpc = fakeNativeQueue(["wait"]);
+  rpc.sendNow.mockRejectedValueOnce(new Error("send_now_blocked"));
+  const commands = {
+    pendingItems: async () => ({
+      items: [{ id: "c1", kind: "command", displayText: "/compact" }],
+      steeringMessages: [],
+    }),
+    sendNow: vi.fn(),
+  };
+  const queue = createQueueTracker(rpc, vi.fn());
+  await queue.refresh();
+  expect(await queue.change({ action: "send_now", id: "q1", requestId: "request-900" })).toBe(
     "failed",
   );
-  expect(await queue.change({ action: "send_now", id: "q2", requestId: "request-701" })).toBe(
+  expect(queue.snapshot().items?.map((item) => item.id)).toEqual(["q1"]);
+  const other = createQueueTracker(commands, vi.fn());
+  await other.refresh();
+  expect(await other.change({ action: "send_now", id: "c1", requestId: "request-901" })).toBe(
     "unavailable",
   );
-  expect(sendImmediate).toHaveBeenCalledOnce();
-  expect(rpc.removeAt).not.toHaveBeenCalled();
-  expect(queue.snapshot().items?.map((item) => item.id)).toEqual(["q1", "q2"]);
+  expect(commands.sendNow).not.toHaveBeenCalled();
   queue.dispose();
+  other.dispose();
 });
 
 it("reports unavailable when this Copilot has no queue editing", async () => {
