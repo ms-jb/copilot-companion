@@ -5,6 +5,19 @@ This repository is usually the user's own copy of Copilot Companion. When they a
 reinstall it. Don't open a native app panel, a My work tab or a separate canvas instead. If you are
 in a session without this repository and the user has no copy yet, follow the [setup-copilot-companion skill](.github/skills/setup-copilot-companion/SKILL.md).
 
+## Testing: live browser first
+
+The most important test is looking at the real thing. Every UI or behavior change is verified in a
+live browser (`npx vp dev`, or the installed canvas, with the agent-browser skill): load it, use the
+feature, measure bounding boxes, computed styles, focus and network requests, at phone (~390px) and
+desktop (~1280px) widths. A change is not done until you have seen it work there.
+
+Keep automated tests small and cheap. Write a lightweight unit test only for business logic (parsing,
+validation, caches, state machines, contract checks). Do not write component, snapshot or
+style-assertion tests, do not add a test per CSS tweak, and do not spend cycles growing the suite.
+Run `npx vp check` and the tests for the logic you touched, not exhaustive suites. Speed matters:
+fewer, faster checks plus a live look beats a large test pass.
+
 ## Where things live
 
 | To change                        | Edit                                                               |
@@ -87,7 +100,8 @@ rest and keeps guiding them meanwhile (see `customization-workflow`).
 1. Preview without Copilot: `npx vp dev` (`?state=empty|waiting|busy|nocontrols|offline` for other
    states). `DEV_PUBLIC_URL=https://...` changes the preview's Open on phone origin;
    `DEV_PUBLIC_URL=off` hides it.
-2. Check: `npx vp check` and `npx vp test`. Add a test for new logic. `npx vp build` builds the
+2. Check in a live browser first (see "Testing: live browser first"), then `npx vp check` and the
+   tests for logic you touched. Add a small unit test only for business logic. `npx vp build` builds the
    canvas into `extension/` on its own, if you need that without a full install.
 3. Install: `npm run install-ext [name] [--force] [--dir <extensions-root>]` (builds, then installs
    from this copy). It replaces only an earlier install of this canvas (its own or a link install

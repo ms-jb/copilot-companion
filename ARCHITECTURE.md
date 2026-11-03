@@ -75,12 +75,15 @@ outside `src/` in host code.
 
 ## Testable by design
 
+The main check is a live browser look (AGENTS.md, "Testing: live browser first"). Automated tests
+stay small: business logic only, no component or style tests.
+
 - **Inject the edges.** Session RPC, clocks, transports and push senders are parameters with real
   defaults, so tests pass fakes (`tests/host/fixtures.ts`, `tests/gateway/fixtures.ts`).
 - **Pure logic in plain functions.** Validation, parsing, formatting and decisions (for example the
   Escape-to-stop rule) are functions with no DOM or network, tested in Node.
 - **Test through the interface.** Tests call the factory or the HTTP route, not internal helpers.
-  Before you move code, add a characterization test that passes on the old code, then keep it green.
+  Before you move risky logic, a quick characterization test is fine; keep it small.
 - **Tests mirror the source.** `tests/host/`, `tests/gateway/`, `tests/ui/` and `tests/*.test.ts`
   for the contract and cross-cutting checks.
 
