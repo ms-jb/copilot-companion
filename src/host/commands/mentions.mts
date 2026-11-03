@@ -86,11 +86,8 @@ export function createMentionService({
   now?: () => number;
   fallbackDir?: () => string;
 }): MentionService {
-  const cache = new Map<string, { at: number; value: Promise<MentionItem[] | string[]> }>();
-  function remember<T extends MentionItem[] | string[]>(
-    key: string,
-    load: () => Promise<T>,
-  ): Promise<T> {
+  const cache = new Map<string, { at: number; value: Promise<unknown> }>();
+  function remember<T>(key: string, load: () => Promise<T>): Promise<T> {
     const hit = cache.get(key);
     if (hit && now() - hit.at < ttlMs) return hit.value as Promise<T>;
     const value = load().catch((error: unknown) => {
