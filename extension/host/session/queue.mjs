@@ -1,7 +1,7 @@
 import { isPlainObject, QUEUE_LIMITS, } from "../../shared/contract.mjs";
 import { readWithTimeout } from "../read-timeout.mjs";
 /** Reconcile only sends we admitted, never infer queue removal from an idle status alone. */
-export function createQueueTracker(rpc, notify, { timeoutMs = 5000, sendImmediate } = {}) {
+export function createQueueTracker(rpc, notify, { timeoutMs = 5000 } = {}) {
     const pending = new Map();
     const confirmed = new Set();
     const removed = new Set();
@@ -18,6 +18,12 @@ export function createQueueTracker(rpc, notify, { timeoutMs = 5000, sendImmediat
         if (set.size > 500)
             set.delete(set.values().next().value);
     };
+    function confirm(messageId) {
+        remember(confirmed, messageId);
+        for (const [requestId, id] of pending)
+            if (id === messageId)
+                pending.delete(requestId);
+    }
     const isoTime = (value) => typeof value === "string" && Number.isFinite(Date.parse(value)) ? value : undefined;
     const rememberSendNow = (requestId, outcome) => {
         sentNow.set(requestId, outcome);
@@ -128,15 +134,15 @@ export function createQueueTracker(rpc, notify, { timeoutMs = 5000, sendImmediat
         if (!(await refresh()))
             throw new Error("Queue could not be refreshed.");
     }
-    /** Sends the item's text as a normal message, then drops it from the queue; a repeat request id replays the outcome. */
+    /**
+     * Steers the queued message into the live turn, as the Copilot CLI's own "send now" does. With
+     * no live turn it moves to the front and runs next. A repeat request id replays the outcome.
+     */
     async function sendNow(change) {
         const replay = sentNow.get(change.requestId);
         if (replay)
             return replay;
-        if (disposed ||
-            typeof sendImmediate !== "function" ||
-            typeof rpc?.removeAt !== "function" ||
-            typeof rpc.pendingItems !== "function")
+        if (disposed || typeof rpc?.sendNow !== "function" || typeof rpc.pendingItems !== "function")
             return "unavailable";
         try {
             await freshRead();
@@ -145,16 +151,23 @@ export function createQueueTracker(rpc, notify, { timeoutMs = 5000, sendImmediat
             const item = items.find((candidate) => candidate.id === change.id);
             if (!item)
                 return rememberSendNow(change.requestId, "gone");
-            // A clipped copy would send a partial message.
-            if (item.kind !== "message" || item.truncated)
+            if (item.kind !== "message")
                 return "unavailable";
-            if (!(await sendImmediate(item.text, change.requestId))) {
+            const result = await readWithTimeout(() => rpc.sendNow({ id: change.id }), timeoutMs);
+            if (isPlainObject(result) && result.steered === true) {
+                // A steered message leaves the queue without a user.message yet; it is not a removal.
+                const messageId = item.requestId === undefined ? undefined : pending.get(item.requestId);
+                if (messageId)
+                    confirm(messageId);
+            }
+            else if (typeof rpc.moveItem === "function") {
+                await readWithTimeout(() => rpc.moveItem({ id: change.id, toPosition: 0 }), timeoutMs);
+            }
+            else {
                 return rememberSendNow(change.requestId, "failed");
             }
-            const result = await readWithTimeout(() => rpc.removeAt({ id: change.id }), timeoutMs);
             await freshRead();
-            const gone = isPlainObject(result) && result.removed === false;
-            return rememberSendNow(change.requestId, gone ? "gone" : "done");
+            return rememberSendNow(change.requestId, "done");
         }
         catch {
             return rememberSendNow(change.requestId, "failed");
@@ -204,12 +217,7 @@ export function createQueueTracker(rpc, notify, { timeoutMs = 5000, sendImmediat
                 pending.delete(pending.keys().next().value);
             void refresh();
         },
-        confirmed(messageId) {
-            remember(confirmed, messageId);
-            for (const [requestId, id] of pending)
-                if (id === messageId)
-                    pending.delete(requestId);
-        },
+        confirmed: confirm,
         /** Mutations run one at a time against a fresh read, so two clients can't act on a stale list. */
         async change(change) {
             const run = lock.then(() => apply(change));
