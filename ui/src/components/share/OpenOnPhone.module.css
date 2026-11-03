@@ -8,8 +8,7 @@
   color: var(--cc-text);
 }
 
-/* Icon only on narrow screens; the accessible name stays on the button. It matches IconButton:
-   a centered square with the same tap target. */
+/* Icon only on narrow screens; the accessible name stays on the button. Sized like IconButton. */
 @media (max-width: 480px) {
   .label {
     display: none;

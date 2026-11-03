@@ -53,7 +53,7 @@ export function TopBar(props: TopBarProps) {
       <Title order={1} className={classes.title}>
         {title}
       </Title>
-      <Group gap={0} wrap="nowrap" className={classes.actions}>
+      <Group wrap="nowrap" className={classes.actions}>
         <OpenOnPhone connection={connection} />
         <InstallApp />
         <Notifications assistantName={connection.config?.assistantName ?? "Copilot"} />
