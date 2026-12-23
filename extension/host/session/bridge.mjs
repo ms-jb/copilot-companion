@@ -11,6 +11,7 @@ import { createQueueTracker } from "./queue.mjs";
 import { createContextTracker } from "./context.mjs";
 import { createSkillCatalog } from "../skills/catalog.mjs";
 import { createCommandsService } from "../commands/service.mjs";
+import { readRecentHistory } from "./history.mjs";
 export function createSessionBridge(session, { store = createTranscriptStore(), log = () => { }, controls = createControlsService(session, { log }), prompts = createPromptService(session, { log }), coalesceMs = 50, sendTimeoutMs = LIMITS.sendTimeoutMs, } = {}) {
     let disposed = false;
     const events = createEventSequencer({ log, coalesceMs });
@@ -45,18 +46,27 @@ export function createSessionBridge(session, { store = createTranscriptStore(), 
     });
     // Rebuilds the transcript from the session's own history, serialized so quick rewinds can't interleave.
     let resyncing = Promise.resolve();
+    let historyGeneration = 0;
     function resync() {
+        const generation = ++historyGeneration;
+        store.reset();
+        events.discardStreaming();
         resyncing = resyncing
             .then(async () => {
-            const historyEvents = await session.getEvents();
-            if (disposed || !Array.isArray(historyEvents))
+            if (disposed || generation !== historyGeneration)
                 return;
-            store.reset();
+            const historyEvents = await readRecentHistory(session.rpc?.eventLog);
+            if (disposed || generation !== historyGeneration)
+                return;
             store.mergeHistory(historyEvents);
             events.emitNow({ type: "snapshot", snapshot: snapshotNow(), controls: controls.get() });
         })
             .catch((error) => {
             log(`Could not reload the conversation: ${describeSessionError(error)}`, "warning");
+            if (!disposed && generation === historyGeneration) {
+                store.addNotice("Recent conversation history could not be loaded.");
+                events.emitNow({ type: "snapshot", snapshot: snapshotNow(), controls: controls.get() });
+            }
         });
         return resyncing;
     }
@@ -106,13 +116,17 @@ export function createSessionBridge(session, { store = createTranscriptStore(), 
             events.emitNow({ type: "prompts", prompts: next });
     });
     const history = (async () => {
+        const generation = historyGeneration;
         try {
-            const historyEvents = await session.getEvents();
-            if (!disposed && Array.isArray(historyEvents))
+            const historyEvents = await readRecentHistory(session.rpc?.eventLog);
+            if (!disposed && generation === historyGeneration)
                 events.emit(store.mergeHistory(historyEvents));
         }
         catch (error) {
             log(`Could not load session history: ${describeSessionError(error)}`, "warning");
+            if (!disposed && generation === historyGeneration) {
+                events.emit(store.addNotice("Recent conversation history could not be loaded."));
+            }
         }
         if (!disposed) {
             void context.refresh();

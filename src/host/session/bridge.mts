@@ -34,12 +34,12 @@ import { createSkillCatalog, type SkillsRpcLike } from "../skills/catalog.mts";
 import { createCommandsService } from "../commands/service.mts";
 import type { CommandsRpcLike, CommandsService } from "../commands/service.mts";
 import type { MentionsRpcLike } from "../commands/mentions.mts";
+import { readRecentHistory, type EventLogLike } from "./history.mts";
 
 /** The slice of the SDK session the bridge uses. Tests can pass a fake. */
 export interface SessionLike {
   sessionId: string;
   on(handler: (event: SessionEventLike) => void): () => void;
-  getEvents(): Promise<readonly SessionEventLike[]>;
   send(options: {
     prompt: string;
     displayPrompt?: string;
@@ -55,6 +55,7 @@ export interface SessionLike {
       extensions?: ExtensionsRpcLike;
       abort?: (params: { reason?: string }) => Promise<unknown>;
       queue?: QueueRpcLike;
+      eventLog?: EventLogLike;
     };
 }
 /** What the provider server needs from a bridge. */
@@ -147,17 +148,25 @@ export function createSessionBridge(
   });
   // Rebuilds the transcript from the session's own history, serialized so quick rewinds can't interleave.
   let resyncing: Promise<void> = Promise.resolve();
+  let historyGeneration = 0;
   function resync(): Promise<void> {
+    const generation = ++historyGeneration;
+    store.reset();
+    events.discardStreaming();
     resyncing = resyncing
       .then(async () => {
-        const historyEvents = await session.getEvents();
-        if (disposed || !Array.isArray(historyEvents)) return;
-        store.reset();
+        if (disposed || generation !== historyGeneration) return;
+        const historyEvents = await readRecentHistory(session.rpc?.eventLog);
+        if (disposed || generation !== historyGeneration) return;
         store.mergeHistory(historyEvents);
         events.emitNow({ type: "snapshot", snapshot: snapshotNow(), controls: controls.get() });
       })
       .catch((error: unknown) => {
         log(`Could not reload the conversation: ${describeSessionError(error)}`, "warning");
+        if (!disposed && generation === historyGeneration) {
+          store.addNotice("Recent conversation history could not be loaded.");
+          events.emitNow({ type: "snapshot", snapshot: snapshotNow(), controls: controls.get() });
+        }
       });
     return resyncing;
   }
@@ -204,11 +213,16 @@ export function createSessionBridge(
     if (!disposed) events.emitNow({ type: "prompts", prompts: next });
   });
   const history = (async () => {
+    const generation = historyGeneration;
     try {
-      const historyEvents = await session.getEvents();
-      if (!disposed && Array.isArray(historyEvents)) events.emit(store.mergeHistory(historyEvents));
+      const historyEvents = await readRecentHistory(session.rpc?.eventLog);
+      if (!disposed && generation === historyGeneration)
+        events.emit(store.mergeHistory(historyEvents));
     } catch (error) {
       log(`Could not load session history: ${describeSessionError(error)}`, "warning");
+      if (!disposed && generation === historyGeneration) {
+        events.emit(store.addNotice("Recent conversation history could not be loaded."));
+      }
     }
     if (!disposed) {
       void context.refresh();

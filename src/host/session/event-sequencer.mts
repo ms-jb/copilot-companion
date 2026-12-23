@@ -80,6 +80,11 @@ export function createEventSequencer({ log, coalesceMs }: { log: Logger; coalesc
     pendingStreaming.clear();
     for (const change of batch) emitNow(change);
   }
+  function discardStreaming(): void {
+    if (flushTimer !== null) clearTimeout(flushTimer);
+    flushTimer = null;
+    pendingStreaming.clear();
+  }
   function emit(changes: readonly TranscriptChange[]): void {
     if (disposed) return;
     for (const change of changes) {
@@ -99,6 +104,7 @@ export function createEventSequencer({ log, coalesceMs }: { log: Logger; coalesc
     },
     emit,
     emitNow,
+    discardStreaming,
     subscribe(this: void, listener: (event: BridgeEvent) => void) {
       listeners.add(listener);
       return () => {

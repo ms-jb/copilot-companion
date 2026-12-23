@@ -29,7 +29,6 @@ function fakeSession(rpc?: SessionLike["rpc"]): SessionLike {
   return {
     sessionId: "session-1",
     on: () => () => {},
-    getEvents: async () => [],
     send: async () => "message-1",
     rpc,
   };

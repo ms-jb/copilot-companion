@@ -13,9 +13,23 @@ export function deferred<T>() {
 
 export function fakeSession(rpc?: SessionLike["rpc"]) {
   const listeners = new Set<(event: SessionEventLike) => void>();
-  return {
+  const session: Omit<SessionLike, "send"> & {
+    send: (options: Parameters<SessionLike["send"]>[0]) => Promise<string>;
+    getEvents: () => Promise<SessionEventLike[]>;
+    emit: (event: SessionEventLike) => void;
+  } = {
     sessionId: "session-1",
-    rpc,
+    rpc: {
+      ...rpc,
+      eventLog: rpc?.eventLog ?? {
+        read: async () => ({
+          events: await session.getEvents(),
+          cursor: "end",
+          cursorStatus: "ok",
+          hasMore: false,
+        }),
+      },
+    },
     on(listener: (event: SessionEventLike) => void) {
       listeners.add(listener);
       return () => {
@@ -28,6 +42,7 @@ export function fakeSession(rpc?: SessionLike["rpc"]) {
       for (const listener of listeners) listener(event);
     },
   };
+  return session;
 }
 
 export function promptEvent(type: string, requestId: string, data: Record<string, unknown> = {}) {

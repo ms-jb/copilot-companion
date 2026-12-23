@@ -45,6 +45,12 @@ export function createEventSequencer({ log, coalesceMs }) {
         for (const change of batch)
             emitNow(change);
     }
+    function discardStreaming() {
+        if (flushTimer !== null)
+            clearTimeout(flushTimer);
+        flushTimer = null;
+        pendingStreaming.clear();
+    }
     function emit(changes) {
         if (disposed)
             return;
@@ -67,6 +73,7 @@ export function createEventSequencer({ log, coalesceMs }) {
         },
         emit,
         emitNow,
+        discardStreaming,
         subscribe(listener) {
             listeners.add(listener);
             return () => {

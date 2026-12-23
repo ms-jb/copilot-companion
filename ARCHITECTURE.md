@@ -146,6 +146,8 @@ hit.
   of the home-screen app picks up a new worker.
 - **Transcript**: rows are virtualized above 80 entries, streamed text arrives as SSE `append`
   events and is applied once per animation frame, and a reconnect resumes from `Last-Event-ID`.
+  Initial load and rewind read at most four recent pages from the session's replay log, rather than
+  loading the full history. If that native read is unavailable or fails, the transcript shows a notice.
 
 ## Notifications and unread
 

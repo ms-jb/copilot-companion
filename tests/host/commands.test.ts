@@ -7,7 +7,7 @@ import {
   type CommandsRpcLike,
 } from "../../src/host/commands/service.mts";
 import { validateCommandResult, validateCommandsInfo } from "../../src/shared/contract.mts";
-import { fakeSession } from "./fixtures";
+import { deferred, fakeSession } from "./fixtures";
 
 const builtin = (name: string, extra: Record<string, unknown> = {}) => ({
   name,
@@ -359,6 +359,41 @@ describe("usage", () => {
 });
 
 describe("bridge wiring", () => {
+  it("does not restore stale startup history after a rewind or duplicate overlapping live events", async () => {
+    const startup = deferred<unknown>();
+    const rewind = deferred<unknown>();
+    const read = vi.fn().mockReturnValueOnce(startup.promise).mockReturnValueOnce(rewind.promise);
+    const session = fakeSession({ eventLog: { read } });
+    const bridge = createSessionBridge(session, { coalesceMs: 0 });
+    const seen: string[] = [];
+    bridge.subscribe((event) => seen.push(event.type));
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    session.emit({
+      id: "rewind",
+      type: "session.snapshot_rewind",
+      timestamp: "2026-11-03T10:02:00Z",
+    });
+    const live = {
+      id: "live",
+      type: "user.message",
+      timestamp: "2026-11-03T10:03:00Z",
+      data: { content: "live", messageId: "live" },
+    };
+    session.emit(live);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    rewind.resolve({ events: [live], cursor: "end", cursorStatus: "ok", hasMore: false });
+    startup.resolve({
+      events: [{ ...live, id: "removed", data: { content: "removed", messageId: "removed" } }],
+      cursor: "end",
+      cursorStatus: "ok",
+      hasMore: false,
+    });
+    await bridge.ready;
+    await vi.waitFor(() => expect(seen).toContain("snapshot"));
+    expect(bridge.getSnapshot().snapshot.entries.map((entry) => entry.text)).toEqual(["live"]);
+    bridge.dispose();
+  });
+
   it("rebuilds the transcript and sends one snapshot event when the session rewinds", async () => {
     const session = fakeSession();
     let history = [
@@ -393,6 +428,33 @@ describe("bridge wiring", () => {
     });
     await vi.waitFor(() => expect(seen).toContain("snapshot"));
     expect(bridge.getSnapshot().snapshot.entries.map((entry) => entry.text)).toEqual(["first"]);
+    bridge.dispose();
+  });
+
+  it("discards live messages removed by a second rewind during a pending resync", async () => {
+    const pending = deferred<unknown>();
+    const page = { events: [], cursor: "end", cursorStatus: "ok", hasMore: false };
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(page)
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(page);
+    const session = fakeSession({ eventLog: { read } });
+    const bridge = createSessionBridge(session);
+    await bridge.ready;
+    const rewind = { type: "session.snapshot_rewind", timestamp: "2026-11-03T10:02:00Z" };
+    session.emit(rewind);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    session.emit({
+      id: "removed",
+      type: "user.message",
+      timestamp: "2026-11-03T10:03:00Z",
+      data: { content: "removed", messageId: "removed" },
+    });
+    session.emit(rewind);
+    pending.resolve(page);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(bridge.getSnapshot().snapshot.entries).toEqual([]));
     bridge.dispose();
   });
 
