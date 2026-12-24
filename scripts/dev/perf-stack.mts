@@ -5,8 +5,9 @@
 //
 // It serves extension/ui (run `npm run build` first) and prints the gateway URL as JSON. `--stream`
 // streams a long reply every few seconds. Runtime files go to .perf/runtime in this checkout (it is
-// git-ignored); push has no subscriber, so nothing is ever sent. The body bytes the gateway sends are
-// counted at http://127.0.0.1:<port + 1>/bytes.
+// git-ignored). Pages can subscribe to push, but the sender is a stub that only records the endpoints
+// it was asked to push to, listed at http://127.0.0.1:<port + 1>/pushes. The body bytes the gateway
+// sends are counted at http://127.0.0.1:<port + 1>/bytes.
 import { mkdirSync } from "node:fs";
 import http from "node:http";
 import { join, resolve } from "node:path";
@@ -70,11 +71,20 @@ writeProviderState(
     sessionId: session.sessionId,
   }),
 );
-// Push on (with no subscriber, nothing is ever sent) so the gateway serves its service worker.
+// Push on so the gateway serves its service worker. Without a sender here the gateway would use the
+// real one and contact the push service of any page that subscribed.
+const pushes: string[] = [];
 const gateway = createGateway({
   port: Number(values.port),
   statePath,
-  push: { statePath: join(runtime, `push-${values.port}.json`), assistantName: "Copilot" },
+  push: {
+    statePath: join(runtime, `push-${values.port}.json`),
+    assistantName: "Copilot",
+    sender: async (endpoint) => {
+      pushes.push(endpoint);
+      return 201;
+    },
+  },
 });
 const { port } = await gateway.listen();
 
@@ -88,9 +98,9 @@ gateway.server.on("request", (request: http.IncomingMessage, response: http.Serv
     sent += socket.bytesWritten - start;
   });
 });
-const bytesServer = http.createServer((_request, response) => {
+const bytesServer = http.createServer((request, response) => {
   response.writeHead(200, { "content-type": "application/json" });
-  response.end(JSON.stringify({ bytes: sent }));
+  response.end(JSON.stringify(request.url === "/pushes" ? { pushes } : { bytes: sent }));
 });
 await new Promise<void>((done) => bytesServer.listen(port + 1, "127.0.0.1", done));
 console.log(
@@ -98,6 +108,7 @@ console.log(
     gateway: `http://127.0.0.1:${port}/`,
     provider: provider.url,
     bytes: `http://127.0.0.1:${port + 1}/bytes`,
+    pushes: `http://127.0.0.1:${port + 1}/pushes`,
   }),
 );
 

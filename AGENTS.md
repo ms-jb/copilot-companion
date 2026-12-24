@@ -18,6 +18,21 @@ style-assertion tests, do not add a test per CSS tweak, and do not spend cycles 
 Run `npx vp check` and the tests for the logic you touched, not exhaustive suites. Speed matters:
 fewer, faster checks plus a live look beats a large test pass.
 
+To run the tests isolated on Linux (after `npm install`), with no network, no inherited variables and a
+throwaway home folder:
+
+```sh
+env -i PATH="$PATH" HOME="$(mktemp -d)" CI=1 unshare -rn sh -c 'ip link set lo up && exec npx vp test'
+```
+
+This only changes `HOME`: code that uses an absolute path can still read your real home folder.
+
+Never use these for testing, because they act for real:
+
+- `npm run notify` sends a notification to every subscribed phone.
+- `npm run devtunnel` signs in, opens a real tunnel and starts the gateway.
+- `npm run gateway` uses your real runtime folder and, with a tunnel origin set, the real push sender.
+
 ## Where things live
 
 | To change                        | Edit                                                               |
