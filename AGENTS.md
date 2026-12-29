@@ -136,6 +136,10 @@ rest and keeps guiding them meanwhile (see `customization-workflow`).
 
 Requires Node.js 22.18+. Code is erasable TypeScript (no enums or namespaces).
 
+Commit `package-lock.json` with dependency updates and use `npm ci` to reproduce the locked install,
+as CI does. Generate dependency updates with `npm install --registry=https://registry.npmjs.org`
+and keep all lockfile package downloads on the public npm registry.
+
 **Structure.** Read [ARCHITECTURE.md](ARCHITECTURE.md) before you add a folder or move code: it has
 the layering rules (enforced by lint), where shared code goes and how to keep modules small and
 testable.

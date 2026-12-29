@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 24
       # Uses the default public npm registry; no private feed or secrets are needed.
-      - run: npm install --no-package-lock
+      - run: npm ci
       - run: npx vp check
       - run: npx vp test
       - run: npx vp build
