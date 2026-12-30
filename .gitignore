@@ -3,6 +3,5 @@ dist/
 .runtime/
 *.log
 .env*
-package-lock.json
 node-compile-cache/
 .perf/
